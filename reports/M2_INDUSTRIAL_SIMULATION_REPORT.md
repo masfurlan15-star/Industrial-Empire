@@ -9,8 +9,8 @@
   - M0 (`0.1.0`): `a106eca`
   - M1 (`0.2.0`): `9ecdffc` / tag `v0.2.0-m1-candidate` / backup `IndustrialEmpire_M1_0.2.0_backup.zip` (`ac6bb13fd752e1740748e292370bb3184ad9a61e47b6895b7d9f103435dbc12a`)
   - M1.1 (`0.2.1`, **APROVADO — `DEC-015`**): `cf442f6` (`7abb46b`) / tag `v0.2.1-m1.1-candidate` / backup `IndustrialEmpire_M1_1_0.2.1_backup.zip` (`a1e803c46bcde5a1b70f6526a17257a2c86820fd486b11c5b6470ea2447fb407`)
-- **Checkpoint M2 (`0.3.0`):** `PENDING_COMMIT` / tag `v0.3.0-m2-candidate`
-- **Backup Limpo M2 (`0.3.0`):** `backups/IndustrialEmpire_M2_0.3.0_backup.zip` (`PENDING_SHA256`)
+- **Checkpoint M2 (`0.3.0`):** `594ae0a` (`594ae0ae7b853408bf95c535ccc296c818d0e6b7`) / tag `v0.3.0-m2-candidate`
+- **Backup Limpo M2 (`0.3.0`):** `backups/IndustrialEmpire_M2_0.3.0_backup.zip` (`104.67 MB`, SHA-256 `f608c8ed243695147a1ee61b0e5106822abda5be5527505e774a861eb954d06a`)
 
 ---
 
@@ -179,8 +179,8 @@ Executados no mesmo hardware (`Intel Iris Xe`, `Forward+`, câmera `sweep`, VSyn
 ## 9. Checkpoint Git, Backup e Como Testar o Jogo
 
 - **Branch local:** `main` (sem remotos).
-- **Tags locais:** `v0.2.0-m1-candidate` (`9ecdffc`), `v0.2.1-m1.1-candidate` (`cf442f6`, aprovada) e **`v0.3.0-m2-candidate`** (`PENDING_COMMIT`).
-- **Backup limpo M2:** `backups/IndustrialEmpire_M2_0.3.0_backup.zip` (`SHA-256: PENDING_SHA256`), preservando intactos os backups M1 (`0.2.0`) e M1.1 (`0.2.1`).
+- **Tags locais:** `v0.2.0-m1-candidate` (`9ecdffc`), `v0.2.1-m1.1-candidate` (`cf442f6`, aprovada) e **`v0.3.0-m2-candidate`** (apontando para a finalização de `594ae0a`).
+- **Backup limpo M2:** `backups/IndustrialEmpire_M2_0.3.0_backup.zip` (`104.67 MB`, `SHA-256: f608c8ed243695147a1ee61b0e5106822abda5be5527505e774a861eb954d06a`), preservando intactos os backups M1 (`0.2.0`) e M1.1 (`0.2.1`).
 
 ### Como Testar Interativamente Agora
 ```powershell

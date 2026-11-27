@@ -5,7 +5,7 @@
 - **M0 Foundation Checkpoint (Preserved):** `a106eca` (code/tests `d51d17c`)
 - **M1 Pilot Checkpoint & Tag (Preserved):** `9ecdffc` / tag `v0.2.0-m1-candidate` + backup `backups/IndustrialEmpire_M1_0.2.0_backup.zip` (`ac6bb13fd752e1740748e292370bb3184ad9a61e47b6895b7d9f103435dbc12a`)
 - **M1.1 Hybrid AIR Checkpoint & Tag (APPROVED — `DEC-015`):** `cf442f6` (`7abb46b`) / tag `v0.2.1-m1.1-candidate` + backup `backups/IndustrialEmpire_M1_1_0.2.1_backup.zip` (`a1e803c46bcde5a1b70f6526a17257a2c86820fd486b11c5b6470ea2447fb407`) + formal record `docs/decisions/M1_1_HUMAN_APPROVAL.md` (`m1_human_pilot_approved = true`)
-- **M2 Industrial Simulation Core Checkpoint & Tag:** `PENDING_COMMIT` / tag `v0.3.0-m2-candidate`
+- **M2 Industrial Simulation Core Checkpoint & Tag:** `594ae0a` (`594ae0ae7b853408bf95c535ccc296c818d0e6b7`) / tag `v0.3.0-m2-candidate` + clean backup `backups/IndustrialEmpire_M2_0.3.0_backup.zip` (`104.67 MB`, SHA-256 `f608c8ed243695147a1ee61b0e5106822abda5be5527505e774a861eb954d06a`)
 - **Primary Agent / Effective Model:** Google Antigravity — Gemini 4 Neon (Extra)
 
 ## Objective (M2)
