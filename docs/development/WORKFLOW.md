@@ -1,0 +1,19 @@
+# Workflow — Antigravity, contexto e aprendizado
+
+## Papéis
+Antigravity principal: arquitetura, código, simulação, economia, testes, persistência, performance, integração, pesquisa, arte, UI e ferramentas. Auditoria independente pode usar outra sessão/modelo no Antigravity; Codex é opcional e não integra o fluxo obrigatório. Consultar MODEL_POLICY.md para modelo e esforço. Não editar simultaneamente os mesmos arquivos. Usar Git/branches ou worktrees se necessário, conferir status/diff antes de integração. Não criar remotos, publicar, enviar dados privados ou compartilhar arquivos sem autorização.
+
+## Ciclo de tarefa
+Ler AGENTS, índice, marco ativo e ADRs relevantes; carregar somente documentos necessários. Inspecionar arquivos reais, registrar plano curto e critérios; implementar menor fatia útil; executar testes focados; revisar diff e evidências; executar regressão pertinente; atualizar documentação, changelog e relatório; checkpoint Git se seguro. Não sobrescrever trabalho do usuário ou descartar alterações não reconhecidas. Não usar reset destrutivo, clean global, desinstalações ou manipulação de projetos externos. Se decisão fundamental precisar mudar, apresentar opções, trade-offs e aguardar autorização.
+
+## Economia de tokens
+Contexto em `docs/development/CURRENT_STATE.md` (marco, último commit, objetivo, gates, bloqueios, próximas tarefas), manter curto. `README` indexa fontes canônicas. ADRs pequenos, docs sem duplicação. Pesquisar código por símbolos e caminhos; não despejar binários ou logs extensos no contexto. Relatórios sumarizados com caminhos dos dados brutos. Modelos/níveis de raciocínio proporcionais à tarefa, se disponíveis; não assumir preços ou entitlements. Automatizar operação repetida com scripts determinísticos. Reutilizar assets por ID/hash e ferramentas existentes; instalar sob demanda. Não baixar modelos IA locais.
+
+## Skills sob demanda
+Criar ou adaptar skills de workspace no formato Antigravity (`.agents/skills/<nome>/SKILL.md`, após conferir descoberta na versão instalada). AGENTS.md é a regra canônica; não duplicá-la em GEMINI.md. Regras específicas podem usar `.agents/rules/` se realmente necessárias, com frontmatter válido. Verificar descoberta e permissões na interface, não pressupor execução automática. Não alterar regras globais. Candidatas: industrial-engineering, process-simulation, automation-systems, economic-simulation, godot-development, dotnet-architecture, procedural-modeling, asset-research, asset-licensing, art-direction, visual-qa, ui-ux-design, performance-engineering, simulation-balancing, save-migration, regression-testing, steam-release, context-management. Cada skill deve ter gatilhos, escopo, entradas, procedimento, scripts, critérios e exemplos verificáveis; evitar duplicar GDD. M0 prioriza bootstrap/teste/contexto e licença quando aplicável, M1 arte/pipeline, M2 física etc. Verificar diretórios suportados pelo agente, documentar invocação. Não instalar pacotes de skills desconhecidos ou executar scripts externos sem inspeção.
+
+## Aprendizado operacional
+Não treinar modelos. Após falha relevante, registrar sintoma, causa comprovada, correção, teste de prevenção e aprendizado reutilizável. Atualizar skill/script apenas se reduzir trabalho futuro. Não registrar conjectura como causa. Preservar ADRs e histórico; revisões têm data, evidência e aprovação quando alteram decisão fundamental.
+
+## Relatório por marco
+`reports/Mx_<NAME>_REPORT.md`: escopo autorizado; resumo; arquivos alterados; ambiente e versões (sem secrets); comandos e evidências; resultados/gates; benchmarks reais; alterações artísticas/licenças; pendências e decisões; checkpoint/hash; próximos passos propostos. Incluir capturas reais quando visual. Não confundir plano com resultado. Encerrar no limite do marco; usuário decide avanço.

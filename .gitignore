@@ -1,0 +1,77 @@
+# Industrial Empire — .gitignore (M0 Foundation)
+
+# Local isolated toolchains (never commit executables/archives)
+.tools/
+
+# .NET / C# build outputs and caches
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.vscode/.ropeproject
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+packages/
+*.nupkg
+*.snupkg
+
+# Godot 4 .NET local caches and generated artifacts
+.godot/
+.mono/
+data_*/
+mono_crash.*.json
+*.translation
+export_presets.cfg
+
+# Builds, releases, personal saves, temp files
+builds/
+*.pck
+*.exe
+*.dll
+*.pdb
+*.so
+*.dylib
+*.zip
+*.7z
+*.tar.gz
+*.tpz
+saves/
+*.save
+*.sav
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.tmp
+*.bak
+
+# Secrets and local environment overrides
+.env
+.env.*
+*.secret
+*.key
+*.pem
+credentials*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# Python caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Raw art source temporary files
+art-source/**/*.blend1
+art-source/**/*.blend2
