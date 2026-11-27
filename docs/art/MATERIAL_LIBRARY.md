@@ -26,3 +26,12 @@ Operational PBR specification implementing `docs/art/ART_BIBLE.md` inside `src/I
 | `mat_sign_face` / `mat_gauge_dial` | Enamel signage & Bourdon dial | Deterministic PNG (`EST-VM-01`, `0–10 BAR`) | Deterministic PNG (`EST-VM-01`, `0–10 BAR`) |
 | `mat_hmi_screen` | MCC local HMI display | Procedural HMI PNG (restrained emission `0.35`, no bloom) | Procedural HMI PNG (restrained emission `0.42`, no bloom) |
 | `mat_yard_asphalt` / `mat_yard_terrain` | Yard apron & surrounding ground | CC0 `asphalt_02` + `concrete_wall_006` earth (`#7D796C`) | Calmer `asphalt_02` + warm earth (`#8A877B`) |
+
+---
+
+## M1.1 (`0.2.1`) — Adaptive Industrial Realism (AIR) Unified Material Profile
+Implemented as `VisualProposal.AdaptiveHybrid` inside `src/IndustrialEmpire.Game/scripts/PilotMaterialLibrary.cs`:
+1. **Single coherent palette across LOD 0–3:** Blends Proposal A's tactile PBR textures (calibrated CC0 `blue_metal_plate`, `metal_plate_02`, `corrugated_iron_02`, `concrete_floor_02`, `asphalt_02`, procedural bar grating and wear mask) with Proposal B's cleaner albedo legibility (`#C6DBE8` primary steel, `#64826E` secondary motor green, `#B0B8BE` structural steel, `#DAE0E3` galvanized, `#D8D5CB` concrete, `#C59B4E` safety ochre, `#99644C` valve terracotta).
+2. **Zero-pop LOD transitions:** Because LOD 0 (`technical`), LOD 1 (`diorama`), LOD 2 (`lod2`), and LOD 3 (`lod3`) all reference the exact same 17 unified AIR material slots, switching geometric detail never shifts hue, saturation, or specular response.
+3. **Zero-draw-call operational state tinting (`MultiMesh`):** Every shared AIR material sets `VertexColorUseAsAlbedo = true`, enabling `MultiMesh.SetInstanceColor` to tint individual equipments subtly by `EquipmentOperationalState` (`Standby`, `Running`, `Faulted`, `Maintenance`) without duplicating materials or splitting draw batches.
+4. **LOD Debug Overlay Materials:** `GetLodDebugMaterial(EquipmentVisualLod)` provides four muted diagnostic shades (`LOD0` blue `#2C699A`, `LOD1` green `#488B49`, `LOD2` amber `#C99738`, `LOD3` terracotta `#B55239`) toggleable from the Diagnostics panel without mutating equipment state.

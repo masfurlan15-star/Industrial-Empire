@@ -17,6 +17,7 @@ Data de consolidação: 26/11/2026. Aprovado significa direção conceitual auto
 | DEC-011 | 0.0.9 | MVP água/utilidades, Vale Meridian, IE-0001, roadmap M0–M9 e gates |
 | DEC-012 | 0.0.9 | Autonomia delimitada, sem custos nem alterações externas; preparação comercial gradual |
 | DEC-013 | 27/11/2026 | Antigravity principal, Codex opcional para auditoria; cada prompt deve indicar modelo, esforço e alternativa econômica. Nenhuma mudança de GDD, stack ou arte. |
+| DEC-014 | 27/11/2026 | Aprovação conceitual da direção artística híbrida **Adaptive Industrial Realism (AIR)** combinando Proposta A (detalhe técnico próximo) e Proposta B (leitura limpa intermediária/distante) com sistema de LOD 0–3, separação estrita equipamento vs representação visual e validação de escalabilidade no marco intermediário autorizado **M1.1 (`0.2.1`)**. Implementação concreta sujeita à avaliação humana; M2 permanece não autorizado. |
 
 ## Hipóteses ainda não validadas
 - Nome, região, nomes de empresas, capital/contrato de exemplo e quantidades de entidades são provisórios.

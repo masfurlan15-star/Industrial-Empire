@@ -1,0 +1,851 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Godot;
+using IndustrialEmpire.Application;
+using IndustrialEmpire.Core;
+
+namespace IndustrialEmpire.Game;
+
+public enum ScalabilityRenderMode
+{
+    AirHybridInstanced = 0, // Primary M1.1 AIR: Unified PBR + Hybrid LOD 0..3 + Sector MultiMesh + Frustum Culling
+    AirLodNodes = 1,        // Hybrid AIR LOD 0..3 with individual Node3Ds (no MultiMesh — isolates pure LOD gain)
+    TechnicalIsolated = 2,  // M1 Proposal A isolated (all LOD0 technical Node3Ds)
+    DioramaIsolated = 3     // M1 Proposal B isolated (all LOD1 diorama Node3Ds)
+}
+
+public sealed record HybridRenderStats(
+    int EquipmentCount,
+    int InfrastructurePropCount,
+    int Lod0Count,
+    int Lod1Count,
+    int Lod2Count,
+    int Lod3Count,
+    int ActiveLod0Nodes,
+    int ActiveMultiMeshBatches,
+    int LodTransitionsLastPass,
+    double LodEvalMs,
+    double StateDriverMs,
+    double VisualSyncMs);
+
+/// <summary>
+/// Scalable Godot presentation layer strictly decoupled from pure .NET EquipmentEntity instances.
+/// Implements Adaptive Industrial Realism (AIR):
+/// - LOD 0: detailed technical/ Node3D instances for near inspection & selected equipment (with live animations)
+/// - LOD 1..3 + Infrastructure Props: sector-batched MultiMeshInstance3D with operational state color tinting
+/// - Hysteresis + selection LOD boost + optional LOD diagnostic overlay + analytical raycast selection
+/// </summary>
+public sealed class HybridWorldRenderer
+{
+    private const int MaxSimultaneousLod0Nodes = 40;
+
+    private readonly PilotMaterialLibrary _materials;
+    private readonly Dictionary<string, PackedScene> _sceneCache = new();
+    private readonly Dictionary<(string AssetKey, EquipmentVisualLod Lod, VisualProposal Palette, bool LodDebug), ArrayMesh?> _bakedMeshCache = new();
+
+    private Node3D? _worldContainer;
+    private Node3D? _lod0Container;
+    private Node3D? _multiMeshContainer;
+    private Node3D? _propsContainer;
+    private Node3D? _selectionRing;
+    private Node3D? _scaleFigureNode;
+
+    private ScalabilityScenarioManifest? _manifest;
+    private ScalabilityRenderMode _renderMode = ScalabilityRenderMode.AirHybridInstanced;
+    private VisualProposal _activePalette = VisualProposal.AdaptiveHybrid;
+    private bool _lodDebugOverlay;
+    private double _qualityLodBias = 1.0;
+
+    private EquipmentVisualLod[] _currentLods = Array.Empty<EquipmentVisualLod>();
+    private readonly Dictionary<int, Node3D> _activeNodes = new();
+    private readonly Dictionary<int, List<Node3D>> _nodeRotors = new();
+    private readonly Dictionary<int, List<Node3D>> _nodeNeedles = new();
+    private readonly Dictionary<(string SectorId, string AssetKey, EquipmentVisualLod Lod), MultiMeshSlot> _multiMeshes = new();
+    private readonly Dictionary<int, (MultiMeshSlot Slot, int InstanceIndex)> _equipmentMultiMeshLookup = new();
+
+    private readonly LodEvaluationConfig _lodConfig = new();
+    private int _selectedIndex = -1;
+    private double _lastLodEvalMs;
+    private int _lastTransitions;
+    private float _animTime;
+
+    private sealed class MultiMeshSlot
+    {
+        public required MultiMeshInstance3D Node { get; init; }
+        public required List<int> EquipmentIndices { get; init; }
+    }
+
+    public HybridWorldRenderer(PilotMaterialLibrary materials)
+    {
+        _materials = materials;
+    }
+
+    public ScalabilityScenarioManifest? CurrentManifest => _manifest;
+    public ScalabilityRenderMode RenderMode => _renderMode;
+    public VisualProposal ActivePalette => _activePalette;
+    public bool LodDebugOverlay => _lodDebugOverlay;
+    public int SelectedIndex => _selectedIndex;
+    public EquipmentEntity? SelectedEquipment =>
+        _manifest is not null && _selectedIndex >= 0 && _selectedIndex < _manifest.Equipments.Count
+            ? _manifest.Equipments[_selectedIndex]
+            : null;
+
+    public void SetScaleFigureVisible(bool visible)
+    {
+        if (_scaleFigureNode is not null)
+        {
+            _scaleFigureNode.Visible = visible;
+        }
+    }
+
+    public void SetQualityLodBias(GraphicsQualityPreset preset)
+    {
+        _qualityLodBias = preset switch
+        {
+            GraphicsQualityPreset.Low => 0.72,
+            GraphicsQualityPreset.High => 1.35,
+            _ => 1.00
+        };
+    }
+
+    public Node3D BuildWorld(
+        ScalabilityScenarioManifest manifest,
+        ScalabilityRenderMode mode,
+        bool lodDebugOverlay,
+        Camera3D? initialCamera)
+    {
+        _manifest = manifest;
+        _renderMode = mode;
+        _lodDebugOverlay = lodDebugOverlay;
+        _activePalette = mode switch
+        {
+            ScalabilityRenderMode.TechnicalIsolated => VisualProposal.TechnicalRealism,
+            ScalabilityRenderMode.DioramaIsolated => VisualProposal.StylizedDiorama,
+            _ => VisualProposal.AdaptiveHybrid
+        };
+
+        _activeNodes.Clear();
+        _nodeRotors.Clear();
+        _nodeNeedles.Clear();
+        _multiMeshes.Clear();
+        _equipmentMultiMeshLookup.Clear();
+        _selectedIndex = -1;
+
+        _worldContainer = new Node3D { Name = $"HybridWorld_{manifest.ScenarioId}_{mode}" };
+        _lod0Container = new Node3D { Name = "EquipmentLodNodes" };
+        _multiMeshContainer = new Node3D { Name = "EquipmentMultiMeshes" };
+        _propsContainer = new Node3D { Name = "InfrastructureProps" };
+
+        BuildIndustrialGroundAndRoads(_worldContainer, manifest);
+        _worldContainer.AddChild(_propsContainer);
+        _worldContainer.AddChild(_multiMeshContainer);
+        _worldContainer.AddChild(_lod0Container);
+
+        BuildInfrastructureProps(manifest);
+
+        // Toggleable indicative human scale reference in Sector 01 (ART_BIBLE.md)
+        if (manifest.Sectors.Count > 0)
+        {
+            Vec3D c = manifest.Sectors[0].Center;
+            _scaleFigureNode = InstantiateGlb("scale_figure_175cm", EquipmentVisualLod.Lod0Technical, _activePalette, false, null);
+            if (_scaleFigureNode is not null)
+            {
+                _scaleFigureNode.Name = "HumanScaleRef_175cm";
+                _scaleFigureNode.Position = new Vector3((float)c.X - 0.95f, 0.0f, (float)c.Z + 2.15f);
+                _scaleFigureNode.RotationDegrees = new Vector3(0.0f, 22.0f, 0.0f);
+                _worldContainer.AddChild(_scaleFigureNode);
+            }
+        }
+
+        _selectionRing = BuildSelectionRing();
+        _selectionRing.Visible = false;
+        _worldContainer.AddChild(_selectionRing);
+
+        // Initialize LOD assignment
+        int eqCount = manifest.Equipments.Count;
+        _currentLods = new EquipmentVisualLod[eqCount];
+        EquipmentVisualLod defaultLod = mode switch
+        {
+            ScalabilityRenderMode.TechnicalIsolated => EquipmentVisualLod.Lod0Technical,
+            ScalabilityRenderMode.DioramaIsolated => EquipmentVisualLod.Lod1Diorama,
+            _ => eqCount <= 25 ? EquipmentVisualLod.Lod0Technical : EquipmentVisualLod.Lod2Simplified
+        };
+        Array.Fill(_currentLods, defaultLod);
+
+        if (mode == ScalabilityRenderMode.TechnicalIsolated || mode == ScalabilityRenderMode.DioramaIsolated)
+        {
+            for (int i = 0; i < eqCount; i++)
+            {
+                MountEquipmentNode(i, defaultLod);
+            }
+        }
+        else if (initialCamera is not null)
+        {
+            EvaluateAndApplyLods(initialCamera, forceFullRebuild: true);
+        }
+        else
+        {
+            RebuildMultiMeshBatchesForAllSectors();
+        }
+
+        return _worldContainer;
+    }
+
+    public void SelectEquipmentByIndex(int index, Camera3D? camera)
+    {
+        if (_manifest is null || index < 0 || index >= _manifest.Equipments.Count)
+        {
+            _selectedIndex = -1;
+            if (_selectionRing is not null) _selectionRing.Visible = false;
+            return;
+        }
+
+        _selectedIndex = index;
+        EquipmentEntity eq = _manifest.Equipments[index];
+        if (_selectionRing is not null)
+        {
+            Vec3D pos = eq.Transform.Position;
+            _selectionRing.Visible = true;
+            _selectionRing.Position = new Vector3((float)pos.X, (float)pos.Y + 0.05f, (float)pos.Z);
+            float rad = Math.Clamp((float)eq.Catalog.BoundingRadiusMeters * 0.72f, 0.65f, 1.85f);
+            _selectionRing.Scale = new Vector3(rad, 1.0f, rad);
+        }
+
+        if (camera is not null && (_renderMode == ScalabilityRenderMode.AirHybridInstanced || _renderMode == ScalabilityRenderMode.AirLodNodes))
+        {
+            EvaluateAndApplyLods(camera, forceFullRebuild: false);
+        }
+    }
+
+    public int PickEquipmentFromRay(Vector3 rayOrigin, Vector3 rayDir)
+    {
+        if (_manifest is null) return -1;
+        Vector3 dir = rayDir.Normalized();
+        int bestIdx = -1;
+        float bestT = float.MaxValue;
+
+        IReadOnlyList<EquipmentEntity> list = _manifest.Equipments;
+        for (int i = 0; i < list.Count; i++)
+        {
+            EquipmentEntity eq = list[i];
+            Vec3D c = eq.GetWorldBoundsCenter();
+            Vector3 center = new((float)c.X, (float)c.Y, (float)c.Z);
+            float radius = (float)eq.Catalog.BoundingRadiusMeters * 0.92f;
+
+            Vector3 oc = rayOrigin - center;
+            float b = oc.Dot(dir);
+            float cVal = oc.Dot(oc) - radius * radius;
+            float disc = b * b - cVal;
+            if (disc < 0.0f) continue;
+
+            float t = -b - MathF.Sqrt(disc);
+            if (t > 0.1f && t < bestT)
+            {
+                bestT = t;
+                bestIdx = i;
+            }
+        }
+
+        return bestIdx;
+    }
+
+    public void EvaluateAndApplyLods(Camera3D camera, bool forceFullRebuild = false)
+    {
+        if (_manifest is null) return;
+        if (_renderMode == ScalabilityRenderMode.TechnicalIsolated || _renderMode == ScalabilityRenderMode.DioramaIsolated)
+        {
+            _lastLodEvalMs = 0.0;
+            _lastTransitions = 0;
+            return;
+        }
+
+        Stopwatch sw = Stopwatch.StartNew();
+        Vector3 camPos = camera.GlobalPosition;
+        double fovDeg = camera.Fov;
+        double vpHeight = Math.Max(360.0, camera.GetViewport()?.GetVisibleRect().Size.Y ?? 900.0);
+
+        IReadOnlyList<EquipmentEntity> equipments = _manifest.Equipments;
+        int n = equipments.Count;
+        int transitions = 0;
+        HashSet<string> dirtySectors = new(StringComparer.Ordinal);
+
+        // Pre-rank closest LOD0 candidates so giant plants never exceed MaxSimultaneousLod0Nodes detailed Node3Ds
+        List<(int Index, double DistSq)> lod0Candidates = new();
+
+        for (int i = 0; i < n; i++)
+        {
+            EquipmentEntity eq = equipments[i];
+            Vec3D ctr = eq.GetWorldBoundsCenter();
+            double dx = camPos.X - ctr.X;
+            double dy = camPos.Y - ctr.Y;
+            double dz = camPos.Z - ctr.Z;
+            double distSq = dx * dx + dy * dy + dz * dz;
+            double dist = Math.Sqrt(distSq);
+
+            bool isSelected = i == _selectedIndex;
+            EquipmentVisualLod desired = AdaptiveLodEvaluator.Evaluate(
+                dist, eq.Catalog.BoundingRadiusMeters, fovDeg, vpHeight,
+                _currentLods[i], isSelected, _qualityLodBias, _lodConfig);
+
+            if (desired == EquipmentVisualLod.Lod0Technical)
+            {
+                lod0Candidates.Add((i, isSelected ? -1.0 : distSq));
+            }
+            else if (desired != _currentLods[i])
+            {
+                _currentLods[i] = desired;
+                transitions++;
+                dirtySectors.Add(eq.SectorId);
+            }
+        }
+
+        // Enforce LOD0 cap deterministically by proximity (selected equipment always wins with -1.0 priority)
+        if (lod0Candidates.Count > MaxSimultaneousLod0Nodes)
+        {
+            lod0Candidates.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+        }
+
+        for (int k = 0; k < lod0Candidates.Count; k++)
+        {
+            int idx = lod0Candidates[k].Index;
+            EquipmentVisualLod finalLod = k < MaxSimultaneousLod0Nodes
+                ? EquipmentVisualLod.Lod0Technical
+                : EquipmentVisualLod.Lod1Diorama;
+            if (finalLod != _currentLods[idx])
+            {
+                _currentLods[idx] = finalLod;
+                transitions++;
+                dirtySectors.Add(equipments[idx].SectorId);
+            }
+        }
+
+        if (_renderMode == ScalabilityRenderMode.AirLodNodes)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                if (forceFullRebuild || !_activeNodes.TryGetValue(i, out Node3D? existing) || existing.GetMeta("lod").AsInt32() != (int)_currentLods[i])
+                {
+                    MountEquipmentNode(i, _currentLods[i]);
+                }
+            }
+        }
+        else // AirHybridInstanced
+        {
+            // Mount or unmount LOD 0 interactive Node3D instances
+            for (int i = 0; i < n; i++)
+            {
+                bool shouldBeNode = _currentLods[i] == EquipmentVisualLod.Lod0Technical;
+                bool isNode = _activeNodes.ContainsKey(i);
+                if (shouldBeNode && !isNode)
+                {
+                    MountEquipmentNode(i, EquipmentVisualLod.Lod0Technical);
+                    dirtySectors.Add(equipments[i].SectorId);
+                }
+                else if (!shouldBeNode && isNode)
+                {
+                    UnmountEquipmentNode(i);
+                    dirtySectors.Add(equipments[i].SectorId);
+                }
+            }
+
+            if (forceFullRebuild)
+            {
+                RebuildMultiMeshBatchesForAllSectors();
+            }
+            else if (dirtySectors.Count > 0)
+            {
+                foreach (string sectorId in dirtySectors)
+                {
+                    RebuildMultiMeshBatchesForSector(sectorId);
+                }
+            }
+        }
+
+        sw.Stop();
+        _lastLodEvalMs = sw.Elapsed.TotalMilliseconds;
+        _lastTransitions = transitions;
+    }
+
+    public double SyncOperationalStatesToVisuals(IReadOnlyList<int> changedIndices)
+    {
+        if (_manifest is null || changedIndices.Count == 0) return 0.0;
+        Stopwatch sw = Stopwatch.StartNew();
+
+        for (int k = 0; k < changedIndices.Count; k++)
+        {
+            int eqIdx = changedIndices[k];
+            if (eqIdx < 0 || eqIdx >= _manifest.Equipments.Count) continue;
+
+            EquipmentEntity eq = _manifest.Equipments[eqIdx];
+            Color tint = PilotMaterialLibrary.GetOperationalStateTint(eq.OperationalState);
+
+            if (_equipmentMultiMeshLookup.TryGetValue(eqIdx, out (MultiMeshSlot Slot, int InstanceIndex) mmRef))
+            {
+                mmRef.Slot.Node.Multimesh.SetInstanceColor(mmRef.InstanceIndex, tint);
+            }
+        }
+
+        sw.Stop();
+        return sw.Elapsed.TotalMilliseconds;
+    }
+
+    public void UpdateAnimations(double delta, bool enabled)
+    {
+        if (!enabled || _manifest is null) return;
+        _animTime += (float)delta;
+        float dt = (float)delta;
+
+        // Only LOD 0 interactive nodes run micro-animations — distant LOD 1..3 incur zero animation CPU cost!
+        foreach (KeyValuePair<int, List<Node3D>> kv in _nodeRotors)
+        {
+            if (kv.Key >= _manifest.Equipments.Count) continue;
+            if (_manifest.Equipments[kv.Key].OperationalState != EquipmentOperationalState.Running) continue;
+            foreach (Node3D rotor in kv.Value)
+            {
+                if (GodotObject.IsInstanceValid(rotor)) rotor.RotateX(dt * 14.0f);
+            }
+        }
+
+        foreach (KeyValuePair<int, List<Node3D>> kv in _nodeNeedles)
+        {
+            if (kv.Key >= _manifest.Equipments.Count) continue;
+            EquipmentEntity eq = _manifest.Equipments[kv.Key];
+            float target = eq.OperationalState == EquipmentOperationalState.Running ? (float)(eq.DemonstrativeLoadFactor * 1.4 - 0.65) : -0.95f;
+            float osc = eq.OperationalState == EquipmentOperationalState.Running ? MathF.Sin(_animTime * 2.8f + kv.Key) * 0.05f : 0.0f;
+            foreach (Node3D needle in kv.Value)
+            {
+                if (GodotObject.IsInstanceValid(needle)) needle.Rotation = new Vector3(0.0f, 0.0f, target + osc);
+            }
+        }
+    }
+
+    public HybridRenderStats GetStats(double lastStateDriverMs, double lastVisualSyncMs)
+    {
+        int l0 = 0, l1 = 0, l2 = 0, l3 = 0;
+        for (int i = 0; i < _currentLods.Length; i++)
+        {
+            switch (_currentLods[i])
+            {
+                case EquipmentVisualLod.Lod0Technical: l0++; break;
+                case EquipmentVisualLod.Lod1Diorama: l1++; break;
+                case EquipmentVisualLod.Lod2Simplified: l2++; break;
+                default: l3++; break;
+            }
+        }
+
+        return new HybridRenderStats(
+            EquipmentCount: _manifest?.Equipments.Count ?? 0,
+            InfrastructurePropCount: _manifest?.InfrastructureProps.Count ?? 0,
+            Lod0Count: l0,
+            Lod1Count: l1,
+            Lod2Count: l2,
+            Lod3Count: l3,
+            ActiveLod0Nodes: _activeNodes.Count,
+            ActiveMultiMeshBatches: _multiMeshes.Count,
+            LodTransitionsLastPass: _lastTransitions,
+            LodEvalMs: _lastLodEvalMs,
+            StateDriverMs: lastStateDriverMs,
+            VisualSyncMs: lastVisualSyncMs);
+    }
+
+    private void RebuildMultiMeshBatchesForAllSectors()
+    {
+        if (_manifest is null || _multiMeshContainer is null) return;
+        foreach (Node child in _multiMeshContainer.GetChildren())
+        {
+            child.QueueFree();
+        }
+        _multiMeshes.Clear();
+        _equipmentMultiMeshLookup.Clear();
+
+        foreach (SectorDefinition sec in _manifest.Sectors)
+        {
+            RebuildMultiMeshBatchesForSector(sec.SectorId);
+        }
+    }
+
+    private void RebuildMultiMeshBatchesForSector(string sectorId)
+    {
+        if (_manifest is null || _multiMeshContainer is null) return;
+
+        // Clear existing slots for this sector only (O(sector) instead of O(world)!)
+        List<(string, string, EquipmentVisualLod)> keysToRemove = new();
+        foreach (var kv in _multiMeshes)
+        {
+            if (kv.Key.SectorId == sectorId)
+            {
+                foreach (int eqIdx in kv.Value.EquipmentIndices)
+                {
+                    _equipmentMultiMeshLookup.Remove(eqIdx);
+                }
+                kv.Value.Node.QueueFree();
+                keysToRemove.Add(kv.Key);
+            }
+        }
+        foreach (var key in keysToRemove) _multiMeshes.Remove(key);
+
+        // Group non-LOD0 equipments in this sector by (AssetKey, Lod)
+        Dictionary<(string AssetKey, EquipmentVisualLod Lod), List<int>> grouped = new();
+        for (int i = 0; i < _manifest.Equipments.Count; i++)
+        {
+            EquipmentEntity eq = _manifest.Equipments[i];
+            if (eq.SectorId != sectorId) continue;
+            EquipmentVisualLod lod = _currentLods[i];
+            if (lod == EquipmentVisualLod.Lod0Technical) continue;
+
+            var gKey = (eq.Catalog.AssetKey, lod);
+            if (!grouped.TryGetValue(gKey, out List<int>? list))
+            {
+                list = new List<int>();
+                grouped[gKey] = list;
+            }
+            list.Add(i);
+        }
+
+        foreach (var kv in grouped)
+        {
+            string assetKey = kv.Key.AssetKey;
+            EquipmentVisualLod lod = kv.Key.Lod;
+            List<int> indices = kv.Value;
+
+            ArrayMesh? bakedMesh = GetOrCreateBakedArrayMesh(assetKey, lod, _activePalette, _lodDebugOverlay);
+            if (bakedMesh is null) continue;
+
+            MultiMesh mm = new()
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseColors = true,
+                Mesh = bakedMesh,
+                InstanceCount = indices.Count
+            };
+
+            MultiMeshInstance3D mmi = new()
+            {
+                Name = $"MM_{sectorId}_{assetKey}_{lod}",
+                Multimesh = mm,
+                // Skip shadow casting on distant LOD3 proxies for large-complex GPU relief
+                CastShadow = lod == EquipmentVisualLod.Lod3Aggregate
+                    ? GeometryInstance3D.ShadowCastingSetting.Off
+                    : GeometryInstance3D.ShadowCastingSetting.On
+            };
+
+            MultiMeshSlot slot = new() { Node = mmi, EquipmentIndices = indices };
+
+            for (int inst = 0; inst < indices.Count; inst++)
+            {
+                int eqIdx = indices[inst];
+                EquipmentEntity eq = _manifest.Equipments[eqIdx];
+                mm.SetInstanceTransform(inst, ToGodotTransform(eq.Transform));
+                mm.SetInstanceColor(inst, _lodDebugOverlay
+                    ? Colors.White
+                    : PilotMaterialLibrary.GetOperationalStateTint(eq.OperationalState));
+                _equipmentMultiMeshLookup[eqIdx] = (slot, inst);
+            }
+
+            _multiMeshContainer.AddChild(mmi);
+            _multiMeshes[(sectorId, assetKey, lod)] = slot;
+        }
+    }
+
+    private void BuildInfrastructureProps(ScalabilityScenarioManifest manifest)
+    {
+        if (_propsContainer is null) return;
+
+        bool useInstancing = _renderMode == ScalabilityRenderMode.AirHybridInstanced;
+        EquipmentVisualLod propLod = _renderMode switch
+        {
+            ScalabilityRenderMode.TechnicalIsolated => EquipmentVisualLod.Lod0Technical,
+            ScalabilityRenderMode.DioramaIsolated => EquipmentVisualLod.Lod1Diorama,
+            _ => manifest.Equipments.Count >= 500 ? EquipmentVisualLod.Lod2Simplified : EquipmentVisualLod.Lod1Diorama
+        };
+
+        if (!useInstancing)
+        {
+            foreach (InfrastructurePropPlacement p in manifest.InfrastructureProps)
+            {
+                Node3D? inst = InstantiateGlb(p.AssetKey, propLod, _activePalette, false, p.SignTextureOverride);
+                if (inst is null) continue;
+                inst.Name = p.PropId;
+                inst.Transform = ToGodotTransform(p.Transform);
+                _propsContainer.AddChild(inst);
+            }
+            return;
+        }
+
+        // Batch infrastructure props by (SectorId, AssetKey) into MultiMeshInstance3Ds — massive draw-call reduction!
+        Dictionary<(string SectorId, string AssetKey), List<InfrastructurePropPlacement>> groups = new();
+        foreach (InfrastructurePropPlacement p in manifest.InfrastructureProps)
+        {
+            // Keep signage crisp at LOD0 so EST-VM-01 plate stays sharp!
+            if (p.AssetKey == "industrial_signage_stand")
+            {
+                Node3D? sign = InstantiateGlb(p.AssetKey, EquipmentVisualLod.Lod0Technical, _activePalette, false, p.SignTextureOverride ?? "mat_sign_face");
+                if (sign is not null)
+                {
+                    sign.Name = p.PropId;
+                    sign.Transform = ToGodotTransform(p.Transform);
+                    _propsContainer.AddChild(sign);
+                }
+                continue;
+            }
+
+            var key = (p.SectorId, p.AssetKey);
+            if (!groups.TryGetValue(key, out List<InfrastructurePropPlacement>? list))
+            {
+                list = new List<InfrastructurePropPlacement>();
+                groups[key] = list;
+            }
+            list.Add(p);
+        }
+
+        foreach (var kv in groups)
+        {
+            ArrayMesh? mesh = GetOrCreateBakedArrayMesh(kv.Key.AssetKey, propLod, _activePalette, false);
+            if (mesh is null) continue;
+
+            MultiMesh mm = new()
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                Mesh = mesh,
+                InstanceCount = kv.Value.Count
+            };
+
+            for (int i = 0; i < kv.Value.Count; i++)
+            {
+                mm.SetInstanceTransform(i, ToGodotTransform(kv.Value[i].Transform));
+            }
+
+            MultiMeshInstance3D mmi = new()
+            {
+                Name = $"PropMM_{kv.Key.SectorId}_{kv.Key.AssetKey}",
+                Multimesh = mm,
+                CastShadow = kv.Key.AssetKey == "containment_bund_pad"
+                    ? GeometryInstance3D.ShadowCastingSetting.Off
+                    : GeometryInstance3D.ShadowCastingSetting.On
+            };
+            _propsContainer.AddChild(mmi);
+        }
+    }
+
+    private void MountEquipmentNode(int index, EquipmentVisualLod lod)
+    {
+        if (_manifest is null || _lod0Container is null) return;
+        UnmountEquipmentNode(index);
+
+        EquipmentEntity eq = _manifest.Equipments[index];
+        string? signOverride = eq.Catalog.AssetKey == "instrument_pressure_gauge" ? "mat_gauge_dial" : null;
+        Node3D? node = InstantiateGlb(eq.Catalog.AssetKey, lod, _activePalette, _lodDebugOverlay, signOverride);
+        if (node is null) return;
+
+        node.Name = $"Eq_{index}_{eq.Id.Value}";
+        node.Transform = ToGodotTransform(eq.Transform);
+        node.SetMeta("lod", (int)lod);
+        _lod0Container.AddChild(node);
+        _activeNodes[index] = node;
+
+        if (lod == EquipmentVisualLod.Lod0Technical)
+        {
+            List<Node3D> rotors = new();
+            List<Node3D> needles = new();
+            CollectNamed(node, "PumpShaftRotor", rotors);
+            CollectNamed(node, "GaugeNeedle", needles);
+            if (rotors.Count > 0) _nodeRotors[index] = rotors;
+            if (needles.Count > 0) _nodeNeedles[index] = needles;
+        }
+    }
+
+    private void UnmountEquipmentNode(int index)
+    {
+        if (_activeNodes.TryGetValue(index, out Node3D? existing))
+        {
+            existing.QueueFree();
+            _activeNodes.Remove(index);
+        }
+        _nodeRotors.Remove(index);
+        _nodeNeedles.Remove(index);
+    }
+
+    private Node3D? InstantiateGlb(string assetKey, EquipmentVisualLod lod, VisualProposal palette, bool lodDebug, string? signOverride)
+    {
+        string profile = lod switch
+        {
+            EquipmentVisualLod.Lod0Technical => "technical",
+            EquipmentVisualLod.Lod1Diorama => "diorama",
+            EquipmentVisualLod.Lod2Simplified => "lod2",
+            _ => "lod3"
+        };
+        string path = $"res://assets/models/pilot_station/{profile}/{assetKey}.glb";
+        if (!_sceneCache.TryGetValue(path, out PackedScene? scene))
+        {
+            scene = ResourceLoader.Load<PackedScene>(path);
+            if (scene is null) return null;
+            _sceneCache[path] = scene;
+        }
+
+        Node3D inst = scene.Instantiate<Node3D>();
+        if (lodDebug)
+        {
+            ApplyUniformMaterial(inst, _materials.GetLodDebugMaterial(lod));
+        }
+        else
+        {
+            _materials.ApplyToSubtree(inst, palette, signOverride);
+        }
+        return inst;
+    }
+
+    private ArrayMesh? GetOrCreateBakedArrayMesh(string assetKey, EquipmentVisualLod lod, VisualProposal palette, bool lodDebug)
+    {
+        var cacheKey = (assetKey, lod, palette, lodDebug);
+        if (_bakedMeshCache.TryGetValue(cacheKey, out ArrayMesh? cached))
+        {
+            return cached;
+        }
+
+        string? signOverride = assetKey == "instrument_pressure_gauge" ? "mat_gauge_dial" : null;
+        Node3D? temp = InstantiateGlb(assetKey, lod, palette, lodDebug, signOverride);
+        if (temp is null)
+        {
+            _bakedMeshCache[cacheKey] = null;
+            return null;
+        }
+
+        // Merge child MeshInstances (e.g., ValveGateBody + ValveHandwheel) into one clean multi-surface ArrayMesh
+        ArrayMesh merged = new();
+        void CollectMesh(Node n, Transform3D xform)
+        {
+            if (n is MeshInstance3D mi && mi.Mesh is not null)
+            {
+                for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+                {
+                    Material? mat = mi.GetSurfaceOverrideMaterial(s) ?? mi.Mesh.SurfaceGetMaterial(s);
+                    Godot.Collections.Array arrays = mi.Mesh.SurfaceGetArrays(s);
+                    if (xform != Transform3D.Identity)
+                    {
+                        Vector3[] verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                        for (int v = 0; v < verts.Length; v++) verts[v] = xform * verts[v];
+                        arrays[(int)Mesh.ArrayType.Vertex] = verts;
+                        if (arrays[(int)Mesh.ArrayType.Normal].VariantType != Variant.Type.Nil)
+                        {
+                            Vector3[] norms = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+                            Basis nBasis = xform.Basis.Inverse().Transposed();
+                            for (int v = 0; v < norms.Length; v++) norms[v] = (nBasis * norms[v]).Normalized();
+                            arrays[(int)Mesh.ArrayType.Normal] = norms;
+                        }
+                    }
+
+                    merged.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                    if (mat is not null)
+                    {
+                        merged.SurfaceSetMaterial(merged.GetSurfaceCount() - 1, mat);
+                    }
+                }
+            }
+
+            foreach (Node child in n.GetChildren())
+            {
+                Transform3D next = child is Node3D n3 ? xform * n3.Transform : xform;
+                CollectMesh(child, next);
+            }
+        }
+
+        CollectMesh(temp, Transform3D.Identity);
+        temp.Free();
+
+        ArrayMesh? result = merged.GetSurfaceCount() > 0 ? merged : null;
+        _bakedMeshCache[cacheKey] = result;
+        return result;
+    }
+
+    private void BuildIndustrialGroundAndRoads(Node3D parent, ScalabilityScenarioManifest manifest)
+    {
+        float apronW = Math.Max(20.0f, (float)manifest.WorldSpanX + 12.0f);
+        float apronD = Math.Max(16.0f, (float)manifest.WorldSpanZ + 12.0f);
+
+        StandardMaterial3D asphalt = (StandardMaterial3D)_materials.GetMaterial(_activePalette, "mat_yard_asphalt").Duplicate();
+        asphalt.Uv1Scale = new Vector3(apronW / 3.2f, apronD / 3.2f, 1.0f);
+
+        MeshInstance3D apron = new()
+        {
+            Name = "ComplexAsphaltApron",
+            Mesh = new BoxMesh { Size = new Vector3(apronW, 0.14f, apronD) },
+            Position = new Vector3(0.0f, -0.25f, 0.0f),
+            MaterialOverride = asphalt,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        parent.AddChild(apron);
+
+        MeshInstance3D curb = new()
+        {
+            Name = "ComplexConcreteBorder",
+            Mesh = new BoxMesh { Size = new Vector3(apronW + 0.6f, 0.10f, apronD + 0.6f) },
+            Position = new Vector3(0.0f, -0.29f, 0.0f),
+            MaterialOverride = _materials.GetMaterial(_activePalette, "mat_concrete"),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        parent.AddChild(curb);
+
+        float terrainSpan = Math.Max(220.0f, Math.Max(apronW, apronD) * 2.4f);
+        MeshInstance3D terrain = new()
+        {
+            Name = "ValeMeridianTerrain",
+            Mesh = new PlaneMesh { Size = new Vector2(terrainSpan, terrainSpan) },
+            Position = new Vector3(0.0f, -0.34f, 0.0f),
+            MaterialOverride = _materials.GetMaterial(_activePalette, "mat_yard_terrain"),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        parent.AddChild(terrain);
+    }
+
+    private static Node3D BuildSelectionRing()
+    {
+        TorusMesh torus = new() { InnerRadius = 0.92f, OuterRadius = 1.00f, Rings = 32, RingSegments = 10 };
+        StandardMaterial3D mat = new()
+        {
+            AlbedoColor = new Color("#D4A64A"),
+            EmissionEnabled = true,
+            Emission = new Color("#B88A36"),
+            EmissionEnergyMultiplier = 0.45f,
+            Roughness = 0.45f
+        };
+        return new MeshInstance3D
+        {
+            Name = "SelectionIndicatorRing",
+            Mesh = torus,
+            MaterialOverride = mat,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+    }
+
+    private static Transform3D ToGodotTransform(SpatialTransform xf)
+    {
+        Basis basis = Basis.FromEuler(new Vector3(
+            Mathf.DegToRad((float)xf.RotationDeg.X),
+            Mathf.DegToRad((float)xf.RotationDeg.Y),
+            Mathf.DegToRad((float)xf.RotationDeg.Z)));
+        basis = basis.Scaled(new Vector3((float)xf.Scale.X, (float)xf.Scale.Y, (float)xf.Scale.Z));
+        return new Transform3D(basis, new Vector3((float)xf.Position.X, (float)xf.Position.Y, (float)xf.Position.Z));
+    }
+
+    private static void ApplyUniformMaterial(Node root, Material mat)
+    {
+        if (root is MeshInstance3D mi && mi.Mesh is not null)
+        {
+            for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+            {
+                mi.SetSurfaceOverrideMaterial(i, mat);
+            }
+        }
+        foreach (Node child in root.GetChildren()) ApplyUniformMaterial(child, mat);
+    }
+
+    private static void CollectNamed(Node root, string token, List<Node3D> list)
+    {
+        if (root is Node3D n3 && n3.Name.ToString().Contains(token, StringComparison.OrdinalIgnoreCase))
+        {
+            list.Add(n3);
+        }
+        foreach (Node child in root.GetChildren()) CollectNamed(child, token, list);
+    }
+}

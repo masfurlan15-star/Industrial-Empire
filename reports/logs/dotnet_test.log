@@ -1,5 +1,5 @@
 ﻿=== [1/2] Running Pure .NET Unit & Integration Tests (xUnit) ===
-Compilação de 27/11/2026 09:27:37 iniciada.
+Compilação de 27/11/2026 10:46:29 iniciada.
      1>Projeto "C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\IndustrialEmpire.sln" no nó 1 (VSTest destino(s)).
      1>ValidateSolutionConfiguration:
          Compilando a configuração de solução "Debug|Any CPU".
@@ -7,44 +7,56 @@ Execução de teste para C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Em
 Execução de teste para C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\tests\unit\IndustrialEmpire.Core.Tests\bin\Debug\net8.0\IndustrialEmpire.Core.Tests.dll (.NETCoreApp,Version=v8.0)
 1 arquivos de teste no total corresponderam ao padrão especificado.
 1 arquivos de teste no total corresponderam ao padrão especificado.
-[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 8.0.23)
-[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 8.0.23)
-[xUnit.net 00:00:00.80]   Discovering: IndustrialEmpire.Core.Tests
-[xUnit.net 00:00:00.79]   Discovering: IndustrialEmpire.Integration.Tests
-[xUnit.net 00:00:00.87]   Discovered:  IndustrialEmpire.Integration.Tests
-[xUnit.net 00:00:00.91]   Discovered:  IndustrialEmpire.Core.Tests
-[xUnit.net 00:00:00.95]   Starting:    IndustrialEmpire.Core.Tests
-[xUnit.net 00:00:00.92]   Starting:    IndustrialEmpire.Integration.Tests
-[xUnit.net 00:00:01.60]   Finished:    IndustrialEmpire.Core.Tests
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.DifferentSeeds_ProduceDifferentCanonicalDigests [531 ms]
+[xUnit.net 00:00:00.01] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 8.0.23)
+[xUnit.net 00:00:00.01] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 8.0.23)
+[xUnit.net 00:00:01.80]   Discovering: IndustrialEmpire.Integration.Tests
+[xUnit.net 00:00:01.94]   Discovering: IndustrialEmpire.Core.Tests
+[xUnit.net 00:00:02.24]   Discovered:  IndustrialEmpire.Core.Tests
+[xUnit.net 00:00:02.37]   Starting:    IndustrialEmpire.Core.Tests
+[xUnit.net 00:00:02.68]   Discovered:  IndustrialEmpire.Integration.Tests
+[xUnit.net 00:00:02.83]   Starting:    IndustrialEmpire.Integration.Tests
+  Aprovado IndustrialEmpire.Core.Tests.HybridLodDomainTests.WorldPortTransform_YawRotationPreservesExactMetricDistance [756 ms]
+  Aprovado IndustrialEmpire.Core.Tests.HybridLodDomainTests.SelectionBoost_PromotesSelectedEquipmentToDetailedLod [20 ms]
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.DifferentSeeds_ProduceDifferentCanonicalDigests [805 ms]
   Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.FixedSeed_TwoIndependentSessionsProduceIdenticalCanonicalDigest [8 ms]
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.StableId_RejectsEmptyOrWhitespace [2 ms]
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.AssetWearLimit_TransitionsToFaultedAndBlocksRestart [11 ms]
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.SnapshotRestore_PreservesStateAndContinuedDeterministicSequence [5 ms]
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.CoreAssembly_MustNotReferenceGodotOrDatabasePackages [2 ms]
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.SnapshotRestore_RejectsInvalidInvariants [4 ms]
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.StableId_RejectsEmptyOrWhitespace [3 ms]
+  Aprovado IndustrialEmpire.Core.Tests.HybridLodDomainTests.LodEvaluation_DoesNotAlterEquipmentIdentityStateOrPorts [34 ms]
+  Aprovado IndustrialEmpire.Core.Tests.HybridLodDomainTests.LodHysteresis_PreventsOscillationNearBoundary [< 1 ms]
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.AssetWearLimit_TransitionsToFaultedAndBlocksRestart [24 ms]
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.SnapshotRestore_PreservesStateAndContinuedDeterministicSequence [13 ms]
+[xUnit.net 00:00:03.41]   Finished:    IndustrialEmpire.Core.Tests
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.CoreAssembly_MustNotReferenceGodotOrDatabasePackages [5 ms]
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.SnapshotRestore_RejectsInvalidInvariants [11 ms]
 
 Execução de Teste Bem-sucedida.
-Total de testes: 7
-     Aprovados: 7
-Tempo total: 3,8659 Segundos
-[xUnit.net 00:00:01.85]   Finished:    IndustrialEmpire.Integration.Tests
-  Aprovado IndustrialEmpire.Integration.Tests.M1AssetPipelineTests.ProceduralMeshKit_BothProfilesShareAllModularAssetsAndDioramaReducesTriangles [487 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M1AssetPipelineTests.AssetRegistry_EnforcesM1PilotGateAndAllRegisteredRuntimeFilesExist [26 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.ApplicationIntegrationTests.WorkspaceService_CommandValidationAndQueryConsistency [672 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.ApplicationIntegrationTests.ExperimentalJsonStore_RoundTripPreservesDigestAndRotatesBackup [188 ms]
+Total de testes: 11
+     Aprovados: 11
+Tempo total: 10,0681 Segundos
+  Aprovado IndustrialEmpire.Integration.Tests.ApplicationIntegrationTests.WorkspaceService_CommandValidationAndQueryConsistency [869 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M1AssetPipelineTests.ProceduralMeshKit_BothProfilesShareAllModularAssetsAndDioramaReducesTriangles [903 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.SimultaneousStateDriver_Updates2500EquipmentsDeterministicallyWithinBudget [970 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S2, expectedCount: 100) [11 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S4, expectedCount: 1000) [21 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: PilotM1, expectedCount: 10) [2 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S5, expectedCount: 2500) [46 ms]
+[xUnit.net 00:00:04.27]   Finished:    IndustrialEmpire.Integration.Tests
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S1, expectedCount: 25) [3 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S3, expectedCount: 500) [5 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M1AssetPipelineTests.AssetRegistry_EnforcesM1PilotGateAndAllRegisteredRuntimeFilesExist [188 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.LodProxyLibrary_MonotonicallyReducesTrianglesFromLod0ToLod3 [82 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.ApplicationIntegrationTests.ExperimentalJsonStore_RoundTripPreservesDigestAndRotatesBackup [459 ms]
 
 Execução de Teste Bem-sucedida.
-Total de testes: 4
-     Aprovados: 4
-Tempo total: 4,0982 Segundos
+Total de testes: 12
+     Aprovados: 12
+Tempo total: 10,9520 Segundos
      1>Projeto de compilação pronto "C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\IndustrialEmpire.sln" (VSTest destino(s)).
 
 Compilação com êxito.
     0 Aviso(s)
     0 Erro(s)
 
-Tempo Decorrido 00:00:06.52
+Tempo Decorrido 00:00:16.54
 === [2/2] Validating Asset Registry Schema & Licensing Gate ===
-ASSET_REGISTRY VALIDATION PASS: schema=0.2.0-m1 m1_pilot_approved=False assets=47
+ASSET_REGISTRY VALIDATION PASS: schema=0.2.1-m1.1 m1_pilot_approved=False assets=83
 TEST_STATUS=PASS

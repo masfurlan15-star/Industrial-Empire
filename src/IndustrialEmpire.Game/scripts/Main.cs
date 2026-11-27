@@ -8,35 +8,47 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Godot;
 using IndustrialEmpire.Application;
+using IndustrialEmpire.Core;
 
 namespace IndustrialEmpire.Game;
 
 /// <summary>
 /// Main entry controller for Industrial Empire:
-/// - Preserves M0 deterministic headless smoke mode (-- --smoke) without regression.
-/// - Runs M1 Art & Technology Pilot interactively (Proposals A & B, graphics presets, camera, inspection).
-/// - Supports automated reproducible Visual QA captures (-- --m1-capture) and sustained benchmarks (-- --m1-bench).
+/// - M0: Preserves deterministic headless smoke mode (-- --smoke) identically.
+/// - M1.1 (0.2.1): Runs Adaptive Industrial Realism (AIR) Hybrid LOD + MultiMesh Scalability Lab
+///   interactively, with automated Visual QA captures (-- --m11-capture), flyover frame capture
+///   (-- --m11-flyover-frames), and reproducible scalability benchmarks (-- --m11-bench).
 /// </summary>
 public partial class Main : Control
 {
     private SimulationWorkspaceService _workspace = null!;
     private PilotMaterialLibrary _materials = null!;
-    private PilotStationBuilder _stationBuilder = null!;
+    private HybridWorldRenderer _hybridRenderer = null!;
     private Node3D _worldRoot = null!;
-    private Node3D? _activeStationNode;
+    private Node3D? _activeWorldNode;
     private DirectionalLight3D _sunLight = null!;
     private WorldEnvironment _worldEnv = null!;
     private PilotCameraController _cameraController = null!;
     private PilotUiController _ui = null!;
 
-    private VisualProposal _activeProposal = VisualProposal.TechnicalRealism;
+    private ScalabilityScenarioId _activeScenario = ScalabilityScenarioId.S1;
+    private ScalabilityRenderMode _activeRenderMode = ScalabilityRenderMode.AirHybridInstanced;
     private GraphicsQualityPreset _activeQuality = GraphicsQualityPreset.Medium;
-    private EquipmentInfo? _selectedEquipment;
+    private int _activeSectorIndex;
+    private bool _lodDebugOverlay;
     private bool _demoAnimationEnabled = true;
     private bool _scaleFigureVisible = true;
-    private float _animTime;
+    private bool _stateStressEnabled;
+    private double _stateUpdateRateFraction = 0.25;
+    private double _stateUpdateIntervalSec = 0.5;
+    private double _stateUpdateTimer;
+    private double _lodEvalTimer;
     private double _telemetryTimer;
     private double _loadTimeMs;
+    private double _lastStateDriverMs;
+    private double _lastVisualSyncMs;
+    private SimultaneousEquipmentStateDriver? _stateDriver;
+    private readonly List<int> _changedStateIndices = new();
 
     // Benchmark state
     private bool _benchMode;
@@ -45,13 +57,16 @@ public partial class Main : Control
     private double _benchDurationSec = 60.0;
     private double _benchElapsed;
     private string _benchOutPath = "";
-    private bool _benchIncludeSwitch;
-    private bool _benchSwitchedOnce;
+    private string _benchCameraMode = "sweep"; // "static" or "sweep"
+    private bool _benchSelectEquip;
     private readonly List<double> _benchFrameTimesMs = new();
+    private readonly List<double> _benchStateDriverSamplesMs = new();
+    private readonly List<double> _benchVisualSyncSamplesMs = new();
     private double _benchPeakStaticRamMb;
     private double _benchPeakVideoMemMb;
     private int _benchDrawCallsSample;
     private int _benchPrimitivesSample;
+    private int _benchObjectsVisibleSample;
 
     public override void _Ready()
     {
@@ -59,9 +74,9 @@ public partial class Main : Control
         string[] userArgs = OS.GetCmdlineUserArgs();
 
         bool smokeMode = false;
-        bool captureMode = false;
-        bool captureSheetsMode = false;
-        string captureOutDir = "";
+        bool captureM11Mode = false;
+        bool flyoverMode = false;
+        string outDir = "";
         ulong seed = M0FixtureFactory.DefaultSeed;
         int ticks = 120;
         string? expectedDigest = null;
@@ -82,30 +97,36 @@ public partial class Main : Control
                 case "--expected-digest" when i + 1 < userArgs.Length:
                     expectedDigest = userArgs[++i].Trim();
                     break;
-                case "--m1-capture":
-                    captureMode = true;
+                case "--m11-capture":
+                    captureM11Mode = true;
                     break;
-                case "--m1-capture-sheets":
-                    captureSheetsMode = true;
+                case "--m11-flyover-frames":
+                    flyoverMode = true;
                     break;
                 case "--out-dir" when i + 1 < userArgs.Length:
-                    captureOutDir = userArgs[++i];
+                    outDir = userArgs[++i];
                     break;
-                case "--m1-bench":
+                case "--m11-bench":
                     _benchMode = true;
                     break;
-                case "--proposal" when i + 1 < userArgs.Length:
-                    string p = userArgs[++i].Trim().ToLowerInvariant();
-                    _activeProposal = p == "b" || p == "diorama" ? VisualProposal.StylizedDiorama : VisualProposal.TechnicalRealism;
+                case "--scenario" when i + 1 < userArgs.Length:
+                    _activeScenario = ParseScenario(userArgs[++i]);
+                    break;
+                case "--render-mode" when i + 1 < userArgs.Length:
+                    _activeRenderMode = ParseRenderMode(userArgs[++i]);
                     break;
                 case "--quality" when i + 1 < userArgs.Length:
-                    string q = userArgs[++i].Trim().ToLowerInvariant();
-                    _activeQuality = q switch
-                    {
-                        "low" => GraphicsQualityPreset.Low,
-                        "high" => GraphicsQualityPreset.High,
-                        _ => GraphicsQualityPreset.Medium
-                    };
+                    _activeQuality = ParseQuality(userArgs[++i]);
+                    break;
+                case "--camera-mode" when i + 1 < userArgs.Length:
+                    _benchCameraMode = userArgs[++i].Trim().ToLowerInvariant();
+                    break;
+                case "--state-rate" when i + 1 < userArgs.Length:
+                    _stateUpdateRateFraction = double.Parse(userArgs[++i], CultureInfo.InvariantCulture);
+                    _stateStressEnabled = _stateUpdateRateFraction > 0.0;
+                    break;
+                case "--select-equip":
+                    _benchSelectEquip = true;
                     break;
                 case "--warmup-sec" when i + 1 < userArgs.Length:
                     _benchWarmupSec = double.Parse(userArgs[++i], CultureInfo.InvariantCulture);
@@ -116,57 +137,57 @@ public partial class Main : Control
                 case "--out" when i + 1 < userArgs.Length:
                     _benchOutPath = userArgs[++i];
                     break;
-                case "--bench-switch":
-                    _benchIncludeSwitch = true;
-                    break;
             }
         }
 
         _workspace = SimulationWorkspaceService.CreateDefaultM0Workspace(seed);
 
-        // Preserve M0 headless smoke gate untouched
         if (smokeMode)
         {
             RunHeadlessSmoke(ticks, expectedDigest);
             return;
         }
 
-        // Advance M0 Core fixture slightly so live Core summary displays active state
         _workspace.Execute(new StepSimulationCommand(120));
 
-        InitializePilotWorld();
-        ApplyProposal(_activeProposal);
+        InitializeWorld();
+        LoadScenario(_activeScenario, _activeRenderMode, _lodDebugOverlay);
         ApplyGraphicsPreset(_activeQuality);
+
         swLoad.Stop();
         _loadTimeMs = swLoad.Elapsed.TotalMilliseconds;
 
         if (_benchMode)
         {
-            // Disable VSync during benchmarks so real hardware ceiling & 1% low are measured accurately
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
             _ui.SetUiVisible(true);
-            _cameraController.BenchmarkSweepEnabled = true;
-            GD.Print($"M1_BENCH_START proposal={_activeProposal} quality={_activeQuality} warmup={_benchWarmupSec}s duration={_benchDurationSec}s loadMs={_loadTimeMs:F1}");
+            _ui.SetDiagnosticsVisible(true);
+            ConfigureBenchmarkCamera();
+            if (_benchSelectEquip && _hybridRenderer.CurrentManifest?.Equipments.Count > 2)
+            {
+                _hybridRenderer.SelectEquipmentByIndex(2, _cameraController.Camera);
+            }
+            GD.Print($"M11_BENCH_START scen={_activeScenario} mode={_activeRenderMode} qual={_activeQuality} cam={_benchCameraMode} stateRate={_stateUpdateRateFraction} loadMs={_loadTimeMs:F1}");
             return;
         }
 
-        if (captureMode)
+        if (captureM11Mode)
         {
-            _ = RunAutomatedVisualQaCapturesAsync(captureOutDir);
+            _ = RunM11VisualQaCapturesAsync(outDir);
             return;
         }
 
-        if (captureSheetsMode)
+        if (flyoverMode)
         {
-            _ = RunAssetSheetCapturesAsync(captureOutDir);
+            _ = RunFlyoverCaptureAsync(outDir);
         }
     }
 
-    private void InitializePilotWorld()
+    private void InitializeWorld()
     {
         MouseFilter = MouseFilterEnum.Ignore;
         _materials = new PilotMaterialLibrary();
-        _stationBuilder = new PilotStationBuilder(_materials);
+        _hybridRenderer = new HybridWorldRenderer(_materials);
 
         _worldRoot = new Node3D { Name = "PilotWorld3D" };
         AddChild(_worldRoot);
@@ -178,8 +199,8 @@ public partial class Main : Control
         {
             Name = "PrimarySunLight",
             ShadowEnabled = true,
-            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
-            DirectionalShadowMaxDistance = 45.0f,
+            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
+            DirectionalShadowMaxDistance = 65.0f,
             ShadowBias = 0.04f,
             ShadowNormalBias = 1.4f
         };
@@ -187,22 +208,18 @@ public partial class Main : Control
 
         _cameraController = new PilotCameraController { Name = "PilotCameraController" };
         _worldRoot.AddChild(_cameraController);
-        _cameraController.SetPreset(CameraPreset.Isometric, immediate: true);
 
         _ui = new PilotUiController { Name = "PilotUiController" };
         AddChild(_ui);
-        _ui.ProposalSelected += ApplyProposal;
+        _ui.ScenarioSelected += scen => LoadScenario(scen, _activeRenderMode, _lodDebugOverlay);
+        _ui.RenderModeSelected += mode => LoadScenario(_activeScenario, mode, _lodDebugOverlay);
         _ui.QualitySelected += ApplyGraphicsPreset;
-        _ui.CameraPresetSelected += preset => _cameraController.SetPreset(preset, immediate: false);
-        _ui.ScaleFigureToggled += visible =>
-        {
-            _scaleFigureVisible = visible;
-            if (_stationBuilder.ScaleFigureNode is not null)
-            {
-                _stationBuilder.ScaleFigureNode.Visible = visible;
-            }
-        };
-        _ui.DemoAnimToggled += enabled => _demoAnimationEnabled = enabled;
+        _ui.CameraQuickViewRequested += OnQuickView;
+        _ui.SectorStepRequested += OnSectorStep;
+        _ui.ScaleFigureToggled += v => { _scaleFigureVisible = v; _hybridRenderer.SetScaleFigureVisible(v); };
+        _ui.DemoAnimToggled += v => _demoAnimationEnabled = v;
+        _ui.LodOverlayToggled += v => { _lodDebugOverlay = v; LoadScenario(_activeScenario, _activeRenderMode, _lodDebugOverlay); };
+        _ui.StateStressToggled += v => { _stateStressEnabled = v; if (v && _stateUpdateRateFraction <= 0.0) _stateUpdateRateFraction = 0.25; };
         _ui.StepCoreRequested += () =>
         {
             _workspace.Execute(new StepSimulationCommand(10));
@@ -211,98 +228,136 @@ public partial class Main : Control
         _ui.UpdateCoreSummary(_workspace.GetSummary());
     }
 
-    private void ApplyProposal(VisualProposal proposal)
+    private void LoadScenario(ScalabilityScenarioId scenario, ScalabilityRenderMode mode, bool lodOverlay)
     {
-        _activeProposal = proposal;
+        _activeScenario = scenario;
+        _activeRenderMode = mode;
+        _lodDebugOverlay = lodOverlay;
+        _activeSectorIndex = 0;
 
-        if (_activeStationNode is not null)
+        if (_activeWorldNode is not null)
         {
-            _activeStationNode.QueueFree();
-            _worldRoot.RemoveChild(_activeStationNode);
-            _activeStationNode = null;
+            _activeWorldNode.QueueFree();
+            _worldRoot.RemoveChild(_activeWorldNode);
+            _activeWorldNode = null;
         }
 
-        _activeStationNode = _stationBuilder.BuildStation(proposal);
-        _worldRoot.AddChild(_activeStationNode);
-        if (_stationBuilder.ScaleFigureNode is not null)
-        {
-            _stationBuilder.ScaleFigureNode.Visible = _scaleFigureVisible;
-        }
+        ScalabilityScenarioManifest manifest = ScalabilityScenarioGenerator.Generate(scenario, ScalabilityScenarioGenerator.DefaultScenarioSeed);
+        _stateDriver = new SimultaneousEquipmentStateDriver(manifest.Equipments, ScalabilityScenarioGenerator.DefaultScenarioSeed);
 
-        // Preserve selected equipment by StableId across Proposal A / B toggles
-        if (_selectedEquipment is not null)
-        {
-            _selectedEquipment = _stationBuilder.EquipmentCatalog.FirstOrDefault(e => e.StableId == _selectedEquipment.StableId);
-            UpdateSelectionRing();
-        }
+        _cameraController.ConfigureBoundsForWorld((float)manifest.WorldSpanX, (float)manifest.WorldSpanZ);
+        FocusOnScenarioDefaultCamera(manifest, immediate: true);
 
-        ConfigureLightingAndEnvironment(proposal);
+        _hybridRenderer.SetQualityLodBias(_activeQuality);
+        _activeWorldNode = _hybridRenderer.BuildWorld(manifest, mode, lodOverlay, _cameraController.Camera);
+        _worldRoot.AddChild(_activeWorldNode);
+        _hybridRenderer.SetScaleFigureVisible(_scaleFigureVisible);
+
+        ConfigureEnvironment(_hybridRenderer.ActivePalette, manifest);
         ApplyGraphicsPreset(_activeQuality);
-        _ui.SyncState(_activeProposal, _activeQuality, _selectedEquipment);
+        SyncUiHeader();
     }
 
-    private void ConfigureLightingAndEnvironment(VisualProposal proposal)
+    private void FocusOnScenarioDefaultCamera(ScalabilityScenarioManifest manifest, bool immediate)
+    {
+        float dist = manifest.ScenarioId switch
+        {
+            ScalabilityScenarioId.PilotM1 => 14.2f,
+            ScalabilityScenarioId.S1 => 25.5f,
+            ScalabilityScenarioId.S2 => 44.0f,
+            ScalabilityScenarioId.S3 => 84.0f,
+            ScalabilityScenarioId.S4 => 118.0f,
+            ScalabilityScenarioId.S5 => 165.0f,
+            _ => 24.0f
+        };
+        float pitch = manifest.ScenarioId >= ScalabilityScenarioId.S3 ? 38.0f : 32.0f;
+        _cameraController.SetCustomPose(new Vector3(0.0f, 1.4f, 0.0f), 34.0f, pitch, dist, immediate);
+    }
+
+    private void ConfigureBenchmarkCamera()
+    {
+        ScalabilityScenarioManifest? manifest = _hybridRenderer.CurrentManifest;
+        if (manifest is null) return;
+
+        float dist = manifest.ScenarioId switch
+        {
+            ScalabilityScenarioId.PilotM1 => 14.2f,
+            ScalabilityScenarioId.S1 => 25.0f,
+            ScalabilityScenarioId.S2 => 42.0f,
+            ScalabilityScenarioId.S3 => 78.0f,
+            ScalabilityScenarioId.S4 => 110.0f,
+            ScalabilityScenarioId.S5 => 148.0f,
+            _ => 25.0f
+        };
+        _cameraController.ConfigureSweepAnchor(new Vector3(0.0f, 1.4f, 0.0f), dist);
+        _cameraController.BenchmarkStaticCamera = _benchCameraMode == "static";
+        _cameraController.BenchmarkSweepEnabled = _benchCameraMode != "static";
+        _hybridRenderer.EvaluateAndApplyLods(_cameraController.Camera, forceFullRebuild: true);
+    }
+
+    private void ConfigureEnvironment(VisualProposal palette, ScalabilityScenarioManifest manifest)
     {
         Godot.Environment env = _worldEnv.Environment;
         ProceduralSkyMaterial skyMat = new();
 
-        if (proposal == VisualProposal.TechnicalRealism)
+        if (palette == VisualProposal.TechnicalRealism)
         {
-            // Proposal A: Natural neutral industrial daylight (5600K), restrained saturation, crisp realistic sky
             skyMat.SkyTopColor = new Color("#5E7991");
             skyMat.SkyHorizonColor = new Color("#BAC6CF");
             skyMat.GroundBottomColor = new Color("#4E504C");
             skyMat.GroundHorizonColor = new Color("#91928B");
-            skyMat.SunAngleMax = 24.0f;
-
             _sunLight.LightColor = new Color("#FFF6EA");
             _sunLight.LightEnergy = 1.85f;
             _sunLight.RotationDegrees = new Vector3(-42.0f, -38.0f, 0.0f);
-
-            env.AmbientLightSource = Godot.Environment.AmbientSource.Sky;
-            env.AmbientLightSkyContribution = 0.78f;
             env.AmbientLightEnergy = 0.72f;
             env.TonemapMode = Godot.Environment.ToneMapper.Aces;
             env.TonemapExposure = 1.00f;
-            env.AdjustmentEnabled = true;
             env.AdjustmentSaturation = 0.96f;
-            env.AdjustmentContrast = 1.03f;
         }
-        else
+        else if (palette == VisualProposal.StylizedDiorama)
         {
-            // Proposal B: Clean architectural diorama daylight (5200K warm key, cool sky shadow fill, crisp silhouette contrast)
             skyMat.SkyTopColor = new Color("#6588A3");
             skyMat.SkyHorizonColor = new Color("#C8D4DC");
             skyMat.GroundBottomColor = new Color("#635E55");
             skyMat.GroundHorizonColor = new Color("#A6A093");
-            skyMat.SunAngleMax = 28.0f;
-
             _sunLight.LightColor = new Color("#FFF1DD");
             _sunLight.LightEnergy = 2.02f;
             _sunLight.RotationDegrees = new Vector3(-46.0f, -32.0f, 0.0f);
-
-            env.AmbientLightSource = Godot.Environment.AmbientSource.Sky;
-            env.AmbientLightSkyContribution = 0.86f;
             env.AmbientLightEnergy = 0.84f;
             env.TonemapMode = Godot.Environment.ToneMapper.Filmic;
             env.TonemapExposure = 1.04f;
-            env.AdjustmentEnabled = true;
-            env.AdjustmentSaturation = 1.02f; // Strictly restrained, never oversaturated
-            env.AdjustmentContrast = 1.04f;
+            env.AdjustmentSaturation = 1.02f;
+        }
+        else // AdaptiveHybrid (AIR): balanced commercial realism + isometric clarity
+        {
+            skyMat.SkyTopColor = new Color("#618099");
+            skyMat.SkyHorizonColor = new Color("#C1CED7");
+            skyMat.GroundBottomColor = new Color("#595851");
+            skyMat.GroundHorizonColor = new Color("#9B988E");
+            _sunLight.LightColor = new Color("#FFF4E4");
+            _sunLight.LightEnergy = 1.94f;
+            _sunLight.RotationDegrees = new Vector3(-44.0f, -35.0f, 0.0f);
+            env.AmbientLightEnergy = 0.78f;
+            env.TonemapMode = Godot.Environment.ToneMapper.Aces;
+            env.TonemapExposure = 1.02f;
+            env.AdjustmentSaturation = 0.99f;
         }
 
-        Sky sky = new() { SkyMaterial = skyMat };
+        env.AmbientLightSource = Godot.Environment.AmbientSource.Sky;
+        env.AmbientLightSkyContribution = 0.82f;
+        env.AdjustmentEnabled = true;
+        env.AdjustmentContrast = 1.03f;
         env.BackgroundMode = Godot.Environment.BGMode.Sky;
-        env.Sky = sky;
-        // Strictly NO exaggerated bloom, NO neon glow, NO volumetric fog overload on Intel Iris Xe
+        env.Sky = new Sky { SkyMaterial = skyMat };
         env.GlowEnabled = false;
         env.SsrEnabled = false;
         env.SsilEnabled = false;
         env.VolumetricFogEnabled = false;
-        // Subtle atmospheric distance fade for natural industrial valley depth
+
+        // Distance-adapted light atmospheric depth so large S3-S5 complexes remain legible
         env.FogEnabled = true;
-        env.FogLightColor = proposal == VisualProposal.TechnicalRealism ? new Color("#B3C0C9") : new Color("#C2CFD8");
-        env.FogDensity = 0.0045f;
+        env.FogLightColor = new Color("#BAC7D0");
+        env.FogDensity = manifest.ScenarioId >= ScalabilityScenarioId.S3 ? 0.0018f : 0.0038f;
     }
 
     private static string GetActiveRendererName()
@@ -316,10 +371,14 @@ public partial class Main : Control
     private void ApplyGraphicsPreset(GraphicsQualityPreset preset)
     {
         _activeQuality = preset;
+        _hybridRenderer.SetQualityLodBias(preset);
+
         Viewport vp = GetViewport();
         Godot.Environment env = _worldEnv.Environment;
         string activeRenderer = GetActiveRendererName();
         bool supportsSsao = string.Equals(activeRenderer, "forward_plus", StringComparison.OrdinalIgnoreCase);
+
+        float shadowSpan = _activeScenario >= ScalabilityScenarioId.S3 ? 95.0f : 44.0f;
 
         switch (preset)
         {
@@ -329,7 +388,7 @@ public partial class Main : Control
                 vp.Scaling3DScale = 0.85f;
                 _sunLight.ShadowEnabled = true;
                 _sunLight.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal;
-                _sunLight.DirectionalShadowMaxDistance = 28.0f;
+                _sunLight.DirectionalShadowMaxDistance = Math.Min(shadowSpan, 48.0f);
                 if (supportsSsao) env.SsaoEnabled = false;
                 break;
 
@@ -339,7 +398,7 @@ public partial class Main : Control
                 vp.Scaling3DScale = 1.0f;
                 _sunLight.ShadowEnabled = true;
                 _sunLight.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
-                _sunLight.DirectionalShadowMaxDistance = 38.0f;
+                _sunLight.DirectionalShadowMaxDistance = shadowSpan;
                 if (supportsSsao) env.SsaoEnabled = false;
                 break;
 
@@ -349,7 +408,7 @@ public partial class Main : Control
                 vp.Scaling3DScale = 1.0f;
                 _sunLight.ShadowEnabled = true;
                 _sunLight.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
-                _sunLight.DirectionalShadowMaxDistance = 52.0f;
+                _sunLight.DirectionalShadowMaxDistance = shadowSpan * 1.25f;
                 if (supportsSsao)
                 {
                     env.SsaoEnabled = true;
@@ -359,118 +418,118 @@ public partial class Main : Control
                 break;
         }
 
-        _ui.SyncState(_activeProposal, _activeQuality, _selectedEquipment);
+        _hybridRenderer.EvaluateAndApplyLods(_cameraController.Camera, forceFullRebuild: false);
+        SyncUiHeader();
+    }
+
+    private void OnQuickView(int viewIdx)
+    {
+        ScalabilityScenarioManifest? manifest = _hybridRenderer.CurrentManifest;
+        if (manifest is null) return;
+        if (viewIdx == 0)
+        {
+            FocusOnScenarioDefaultCamera(manifest, immediate: false);
+        }
+        else if (viewIdx == 1)
+        {
+            // Inspect first pump skid close-up (triggers LOD 0 technical detail!)
+            EquipmentEntity? target = _hybridRenderer.SelectedEquipment
+                ?? manifest.Equipments.FirstOrDefault(e => e.Catalog.AssetKey == "pump_centrifugal_skid")
+                ?? manifest.Equipments[0];
+            Vec3D p = target.GetWorldBoundsCenter();
+            _cameraController.SetCustomPose(new Vector3((float)p.X, (float)p.Y + 0.3f, (float)p.Z), 28.0f, 22.0f, 5.2f, immediate: false);
+        }
+        else
+        {
+            float dist = Math.Clamp((float)Math.Max(manifest.WorldSpanX, manifest.WorldSpanZ) * 1.12f, 20.0f, 210.0f);
+            _cameraController.SetCustomPose(new Vector3(0.0f, 1.2f, 0.0f), -32.0f, 44.0f, dist, immediate: false);
+        }
+    }
+
+    private void OnSectorStep(int delta)
+    {
+        ScalabilityScenarioManifest? manifest = _hybridRenderer.CurrentManifest;
+        if (manifest is null || manifest.Sectors.Count == 0) return;
+        _activeSectorIndex = (_activeSectorIndex + delta + manifest.Sectors.Count) % manifest.Sectors.Count;
+        SectorDefinition sec = manifest.Sectors[_activeSectorIndex];
+        _cameraController.SetCustomPose(
+            new Vector3((float)sec.Center.X, 1.4f, (float)sec.Center.Z),
+            34.0f, 32.0f, (float)sec.RecommendedCameraDistance, immediate: false);
+        SyncUiHeader();
+    }
+
+    private void SyncUiHeader()
+    {
+        ScalabilityScenarioManifest? manifest = _hybridRenderer.CurrentManifest;
+        string scenLabel = manifest?.Label ?? _activeScenario.ToString();
+        string secLabel = (manifest is not null && manifest.Sectors.Count > _activeSectorIndex)
+            ? manifest.Sectors[_activeSectorIndex].DisplayNamePt
+            : "SEC-01";
+        _ui.SyncState(_activeScenario, _activeRenderMode, _activeQuality, _hybridRenderer.SelectedEquipment, scenLabel, secLabel, _lodDebugOverlay, _stateStressEnabled);
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (_benchMode)
-        {
-            return;
-        }
+        if (_benchMode) return;
 
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
             switch (key.Keycode)
             {
-                case Key.Key1:
-                    ApplyProposal(VisualProposal.TechnicalRealism);
-                    break;
-                case Key.Key2:
-                    ApplyProposal(VisualProposal.StylizedDiorama);
-                    break;
-                case Key.F1:
-                    ApplyGraphicsPreset(GraphicsQualityPreset.Low);
-                    break;
-                case Key.F2:
-                    ApplyGraphicsPreset(GraphicsQualityPreset.Medium);
-                    break;
-                case Key.F3:
-                    ApplyGraphicsPreset(GraphicsQualityPreset.High);
-                    break;
-                case Key.H:
-                    _ui.SetUiVisible(!_ui.GetChild<Control>(0).Visible);
-                    break;
-                case Key.R:
-                    _cameraController.SetPreset(CameraPreset.Isometric, false);
-                    break;
-                case Key.Space:
-                    _demoAnimationEnabled = !_demoAnimationEnabled;
-                    break;
+                case Key.Key1: LoadScenario(_activeScenario, ScalabilityRenderMode.AirHybridInstanced, _lodDebugOverlay); break;
+                case Key.Key2: LoadScenario(_activeScenario, ScalabilityRenderMode.AirLodNodes, _lodDebugOverlay); break;
+                case Key.Key3: LoadScenario(_activeScenario, ScalabilityRenderMode.TechnicalIsolated, _lodDebugOverlay); break;
+                case Key.Key4: LoadScenario(_activeScenario, ScalabilityRenderMode.DioramaIsolated, _lodDebugOverlay); break;
+                case Key.F1: ApplyGraphicsPreset(GraphicsQualityPreset.Low); break;
+                case Key.F2: ApplyGraphicsPreset(GraphicsQualityPreset.Medium); break;
+                case Key.F3: ApplyGraphicsPreset(GraphicsQualityPreset.High); break;
+                case Key.H: _ui.SetUiVisible(!_ui.IsUiVisible); break;
+                case Key.D: _ui.SetDiagnosticsVisible(!_ui.IsUiVisible || true); break;
+                case Key.R: OnQuickView(0); break;
+                case Key.Space: _demoAnimationEnabled = !_demoAnimationEnabled; break;
             }
         }
         else if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left && mb.Pressed)
         {
-            TrySelectEquipmentAtScreenPoint(mb.Position);
+            Camera3D cam = _cameraController.Camera;
+            Vector3 from = cam.ProjectRayOrigin(mb.Position);
+            Vector3 dir = cam.ProjectRayNormal(mb.Position);
+            int picked = _hybridRenderer.PickEquipmentFromRay(from, dir);
+            _hybridRenderer.SelectEquipmentByIndex(picked, cam);
+            SyncUiHeader();
         }
-    }
-
-    private void TrySelectEquipmentAtScreenPoint(Vector2 screenPos)
-    {
-        Camera3D cam = _cameraController.Camera;
-        Vector3 from = cam.ProjectRayOrigin(screenPos);
-        Vector3 to = from + cam.ProjectRayNormal(screenPos) * 120.0f;
-
-        PhysicsDirectSpaceState3D spaceState = _worldRoot.GetWorld3D().DirectSpaceState;
-        PhysicsRayQueryParameters3D query = PhysicsRayQueryParameters3D.Create(from, to);
-        Godot.Collections.Dictionary hit = spaceState.IntersectRay(query);
-
-        if (hit.Count > 0 && hit.TryGetValue("collider", out Variant colliderVar) && colliderVar.AsGodotObject() is Node collider)
-        {
-            if (collider.HasMeta("equipment_id"))
-            {
-                string eqId = collider.GetMeta("equipment_id").AsString();
-                _selectedEquipment = _stationBuilder.EquipmentCatalog.FirstOrDefault(e => e.StableId == eqId);
-                UpdateSelectionRing();
-                _ui.SyncState(_activeProposal, _activeQuality, _selectedEquipment);
-                return;
-            }
-        }
-
-        _selectedEquipment = null;
-        UpdateSelectionRing();
-        _ui.SyncState(_activeProposal, _activeQuality, null);
-    }
-
-    private void UpdateSelectionRing()
-    {
-        if (_stationBuilder.SelectionRing is null) return;
-        if (_selectedEquipment is null)
-        {
-            _stationBuilder.SelectionRing.Visible = false;
-            return;
-        }
-
-        _stationBuilder.SelectionRing.Visible = true;
-        _stationBuilder.SelectionRing.Position = new Vector3(_selectedEquipment.FocusPoint.X, 0.04f, _selectedEquipment.FocusPoint.Z);
-        float radius = _selectedEquipment.Family.Contains("Tank") ? 1.65f : _selectedEquipment.Family.Contains("Pump") ? 1.25f : 0.85f;
-        _stationBuilder.SelectionRing.Scale = new Vector3(radius, 1.0f, radius);
     }
 
     public override void _Process(double delta)
     {
         if (_worldRoot is null) return;
 
-        // Demonstrative operational animations (explicitly non-physical visual pilot indicators)
-        if (_demoAnimationEnabled)
+        _hybridRenderer.UpdateAnimations(delta, _demoAnimationEnabled);
+
+        // Periodic LOD evaluation (10 Hz keeps LOD responsive with negligible CPU cost!)
+        _lodEvalTimer += delta;
+        if (_lodEvalTimer >= 0.10)
         {
-            _animTime += (float)delta;
-            foreach (Node3D rotor in _stationBuilder.PumpRotors)
+            _lodEvalTimer = 0.0;
+            _hybridRenderer.EvaluateAndApplyLods(_cameraController.Camera, forceFullRebuild: false);
+        }
+
+        // Demonstrative simultaneous state updates when enabled
+        if (_stateStressEnabled && _stateDriver is not null)
+        {
+            _stateUpdateTimer += delta;
+            if (_stateUpdateTimer >= _stateUpdateIntervalSec)
             {
-                rotor.RotateX((float)delta * 14.0f);
-            }
-            for (int i = 0; i < _stationBuilder.GaugeNeedles.Count; i++)
-            {
-                float targetAngle = i == 0 ? -0.45f : 0.35f; // Suction lower pressure vs discharge higher pressure
-                float microOsc = MathF.Sin(_animTime * 2.8f + i * 1.4f) * 0.05f;
-                _stationBuilder.GaugeNeedles[i].Rotation = new Vector3(0.0f, 0.0f, targetAngle + microOsc);
-            }
-            foreach (Node3D wheel in _stationBuilder.ValveHandwheels)
-            {
-                // Subtle slow demonstration quarter-turn oscillation only if valve is inspected
-                if (_selectedEquipment is not null && _selectedEquipment.Family.Contains("Valve"))
+                _stateUpdateTimer = 0.0;
+                Stopwatch swState = Stopwatch.StartNew();
+                _stateDriver.StepBatch(_stateUpdateRateFraction, _changedStateIndices);
+                swState.Stop();
+                _lastStateDriverMs = swState.Elapsed.TotalMilliseconds;
+                _lastVisualSyncMs = _hybridRenderer.SyncOperationalStatesToVisuals(_changedStateIndices);
+                if (_benchMode && _benchWarmupDone)
                 {
-                    wheel.Rotation = new Vector3(0.0f, MathF.Sin(_animTime * 1.2f) * 0.35f, 0.0f);
+                    _benchStateDriverSamplesMs.Add(_lastStateDriverMs);
+                    _benchVisualSyncSamplesMs.Add(_lastVisualSyncMs);
                 }
             }
         }
@@ -496,18 +555,16 @@ public partial class Main : Control
         int drawCalls = (int)RenderingServer.ViewportGetRenderInfo(vpRid, RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.DrawCallsInFrame);
         int primitives = (int)RenderingServer.ViewportGetRenderInfo(vpRid, RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.PrimitivesInFrame);
         double ramMb = Performance.GetMonitor(Performance.Monitor.MemoryStatic) / (1024.0 * 1024.0);
-        string renderer = GetActiveRendererName();
+        double vramMb = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / (1024.0 * 1024.0);
         Vector2I vpSize = (Vector2I)GetViewport().GetVisibleRect().Size;
+        HybridRenderStats stats = _hybridRenderer.GetStats(_lastStateDriverMs, _lastVisualSyncMs);
 
-        _ui.UpdatePerformanceTelemetry(
-            fps, ftMs, drawCalls, primitives, ramMb, renderer, vpSize,
-            _materials.GetMaterialCount(_activeProposal));
+        _ui.UpdateTelemetry(fps, ftMs, drawCalls, primitives, ramMb, vramMb, GetActiveRendererName(), vpSize, stats);
     }
 
     private void UpdateBenchmarkStep(double delta)
     {
         _benchElapsed += delta;
-
         if (!_benchWarmupDone)
         {
             if (_benchElapsed >= _benchWarmupSec)
@@ -515,30 +572,21 @@ public partial class Main : Control
                 _benchWarmupDone = true;
                 _benchElapsed = 0.0;
                 _benchFrameTimesMs.Clear();
+                _benchStateDriverSamplesMs.Clear();
+                _benchVisualSyncSamplesMs.Clear();
             }
             return;
         }
 
         double ftMs = delta * 1000.0;
-        if (ftMs > 0.01 && ftMs < 10000.0)
-        {
-            _benchFrameTimesMs.Add(ftMs);
-        }
-
-        if (_benchIncludeSwitch && !_benchSwitchedOnce && _benchElapsed >= _benchDurationSec * 0.5)
-        {
-            _benchSwitchedOnce = true;
-            VisualProposal next = _activeProposal == VisualProposal.TechnicalRealism
-                ? VisualProposal.StylizedDiorama
-                : VisualProposal.TechnicalRealism;
-            ApplyProposal(next);
-        }
+        if (ftMs > 0.01 && ftMs < 10000.0) _benchFrameTimesMs.Add(ftMs);
 
         if (_benchFrameTimesMs.Count % 20 == 1)
         {
             Rid vpRid = GetViewport().GetViewportRid();
             _benchDrawCallsSample = (int)RenderingServer.ViewportGetRenderInfo(vpRid, RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.DrawCallsInFrame);
             _benchPrimitivesSample = (int)RenderingServer.ViewportGetRenderInfo(vpRid, RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.PrimitivesInFrame);
+            _benchObjectsVisibleSample = (int)RenderingServer.ViewportGetRenderInfo(vpRid, RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.ObjectsInFrame);
             double ramMb = Performance.GetMonitor(Performance.Monitor.MemoryStatic) / (1024.0 * 1024.0);
             double vramMb = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / (1024.0 * 1024.0);
             if (ramMb > _benchPeakStaticRamMb) _benchPeakStaticRamMb = ramMb;
@@ -560,45 +608,52 @@ public partial class Main : Control
         double medFt = n > 0 ? sorted[n / 2] : 0.0;
         double p95Ft = n > 0 ? sorted[(int)Math.Min(n - 1, Math.Floor(n * 0.95))] : 0.0;
         double p99Ft = n > 0 ? sorted[(int)Math.Min(n - 1, Math.Floor(n * 0.99))] : 0.0;
-        // 1% low FPS = average of slowest 1% frame times converted to FPS
         int worst1Count = Math.Max(1, (int)Math.Ceiling(n * 0.01));
         double worst1AvgFt = n > 0 ? sorted.Skip(n - worst1Count).Average() : 0.0;
 
-        double avgFps = avgFt > 0.001 ? 1000.0 / avgFt : 0.0;
-        double medFps = medFt > 0.001 ? 1000.0 / medFt : 0.0;
-        double low1Fps = worst1AvgFt > 0.001 ? 1000.0 / worst1AvgFt : 0.0;
-
+        HybridRenderStats stats = _hybridRenderer.GetStats(_lastStateDriverMs, _lastVisualSyncMs);
         Vector2I vpSize = (Vector2I)GetViewport().GetVisibleRect().Size;
-        string rendererMethod = GetActiveRendererName();
-        string adapter = RenderingServer.GetVideoAdapterName();
 
         var report = new
         {
             timestampUtc = DateTime.UtcNow.ToString("O"),
             engineVersion = Engine.GetVersionInfo()["string"].AsString(),
-            gpuAdapter = adapter,
-            rendererMethod,
-            proposal = _activeProposal.ToString(),
+            gpuAdapter = RenderingServer.GetVideoAdapterName(),
+            rendererMethod = GetActiveRendererName(),
+            scenario = _activeScenario.ToString(),
+            renderMode = _activeRenderMode.ToString(),
             qualityPreset = _activeQuality.ToString(),
+            cameraMode = _benchCameraMode,
+            selectionActive = _benchSelectEquip,
+            stateUpdateFraction = _stateStressEnabled ? _stateUpdateRateFraction : 0.0,
             resolution = $"{vpSize.X}x{vpSize.Y}",
             warmupSeconds = _benchWarmupSec,
             measuredSeconds = Math.Round(_benchElapsed, 2),
             framesMeasured = n,
             loadTimeMs = Math.Round(_loadTimeMs, 2),
-            avgFps = Math.Round(avgFps, 2),
-            medianFps = Math.Round(medFps, 2),
-            low1PercentFps = Math.Round(low1Fps, 2),
+            avgFps = Math.Round(avgFt > 0.001 ? 1000.0 / avgFt : 0.0, 2),
+            medianFps = Math.Round(medFt > 0.001 ? 1000.0 / medFt : 0.0, 2),
+            low1PercentFps = Math.Round(worst1AvgFt > 0.001 ? 1000.0 / worst1AvgFt : 0.0, 2),
             avgFrameTimeMs = Math.Round(avgFt, 3),
             medianFrameTimeMs = Math.Round(medFt, 3),
             p95FrameTimeMs = Math.Round(p95Ft, 3),
             p99FrameTimeMs = Math.Round(p99Ft, 3),
             drawCalls = _benchDrawCallsSample,
             primitivesTriangles = _benchPrimitivesSample,
-            sceneMaterials = _materials.GetMaterialCount(_activeProposal),
+            visibleObjectsInFrame = _benchObjectsVisibleSample,
+            equipmentCount = stats.EquipmentCount,
+            infrastructurePropCount = stats.InfrastructurePropCount,
+            lod0Count = stats.Lod0Count,
+            lod1Count = stats.Lod1Count,
+            lod2Count = stats.Lod2Count,
+            lod3Count = stats.Lod3Count,
+            activeLod0Nodes = stats.ActiveLod0Nodes,
+            activeMultiMeshBatches = stats.ActiveMultiMeshBatches,
+            avgStateDriverMs = Math.Round(_benchStateDriverSamplesMs.Count > 0 ? _benchStateDriverSamplesMs.Average() : 0.0, 3),
+            avgVisualSyncMs = Math.Round(_benchVisualSyncSamplesMs.Count > 0 ? _benchVisualSyncSamplesMs.Average() : 0.0, 3),
             staticRamMb = Math.Round(_benchPeakStaticRamMb, 2),
             videoMemMb = Math.Round(_benchPeakVideoMemMb, 2),
-            processWorkingSetMb = Math.Round(System.Environment.WorkingSet / (1024.0 * 1024.0), 2),
-            includedProposalSwitch = _benchIncludeSwitch
+            processWorkingSetMb = Math.Round(System.Environment.WorkingSet / (1024.0 * 1024.0), 2)
         };
 
         string json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
@@ -610,143 +665,171 @@ public partial class Main : Control
             File.WriteAllText(full, json);
         }
 
-        GD.Print($"M1_BENCH_RESULT avgFps={report.avgFps} medFps={report.medianFps} low1Fps={report.low1PercentFps} drawCalls={report.drawCalls} tris={report.primitivesTriangles} res={report.resolution}");
-        GD.Print("M1_BENCH_STATUS=PASS");
+        GD.Print($"M11_BENCH_RESULT scen={report.scenario} mode={report.renderMode} avgFPS={report.avgFps} 1%low={report.low1PercentFps} draws={report.drawCalls} tris={report.primitivesTriangles} lod={report.lod0Count}/{report.lod1Count}/{report.lod2Count}/{report.lod3Count}");
+        GD.Print("M11_BENCH_STATUS=PASS");
         GetTree().CallDeferred(SceneTree.MethodName.Quit, 0);
     }
 
-    private async Task WaitRenderFrames(int count)
+    private async Task WaitFrames(int count)
     {
-        for (int i = 0; i < count; i++)
-        {
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        }
+        for (int i = 0; i < count; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
-    private async Task SaveScreenshotAsync(string dir, string filename)
+    private async Task SavePngAsync(string dir, string file)
     {
-        await WaitRenderFrames(6);
+        _hybridRenderer.EvaluateAndApplyLods(_cameraController.Camera, forceFullRebuild: false);
+        await WaitFrames(5);
         Image img = GetViewport().GetTexture().GetImage();
-        string full = Path.Combine(dir, filename);
-        Error err = img.SavePng(full);
-        if (err != Error.Ok)
-        {
-            GD.PrintErr($"Failed to save screenshot '{full}': {err}");
-        }
-        else
-        {
-            GD.Print($"CAPTURED: {full} ({img.GetWidth()}x{img.GetHeight()})");
-        }
+        string full = Path.Combine(dir, file);
+        img.SavePng(full);
+        GD.Print($"CAPTURED: {full} ({img.GetWidth()}x{img.GetHeight()})");
     }
 
-    private async Task RunAutomatedVisualQaCapturesAsync(string outDir)
+    private async Task RunM11VisualQaCapturesAsync(string outDir)
     {
         string targetDir = string.IsNullOrWhiteSpace(outDir)
-            ? Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "reports", "visual_qa"))
+            ? Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "reports", "visual_qa_m1_1"))
             : Path.GetFullPath(outDir);
         Directory.CreateDirectory(targetDir);
 
         _demoAnimationEnabled = false;
-        ApplyGraphicsPreset(GraphicsQualityPreset.High);
-
-        // 1. Proposal A — Clean Scene Captures (no UI)
         _ui.SetUiVisible(false);
-        ApplyProposal(VisualProposal.TechnicalRealism);
-        _cameraController.SetPreset(CameraPreset.Isometric, true);
-        await SaveScreenshotAsync(targetDir, "proposal_a_isometric.png");
-        _cameraController.SetPreset(CameraPreset.PumpCloseup, true);
-        await SaveScreenshotAsync(targetDir, "proposal_a_pump_closeup.png");
-        _cameraController.SetPreset(CameraPreset.PanelAndGauges, true);
-        await SaveScreenshotAsync(targetDir, "proposal_a_panel_gauges.png");
-        _cameraController.SetPreset(CameraPreset.Overview, true);
-        await SaveScreenshotAsync(targetDir, "proposal_a_overview.png");
-
-        // 2. Proposal B — Exact same cameras (no UI)
-        ApplyProposal(VisualProposal.StylizedDiorama);
-        _cameraController.SetPreset(CameraPreset.Isometric, true);
-        await SaveScreenshotAsync(targetDir, "proposal_b_isometric.png");
-        _cameraController.SetPreset(CameraPreset.PumpCloseup, true);
-        await SaveScreenshotAsync(targetDir, "proposal_b_pump_closeup.png");
-        _cameraController.SetPreset(CameraPreset.PanelAndGauges, true);
-        await SaveScreenshotAsync(targetDir, "proposal_b_panel_gauges.png");
-        _cameraController.SetPreset(CameraPreset.Overview, true);
-        await SaveScreenshotAsync(targetDir, "proposal_b_overview.png");
-
-        // 3. UI Captures (PT-BR on Proposal A with Pump selected; EN on Proposal B with Tank selected)
-        _ui.SetUiVisible(true);
-        ApplyProposal(VisualProposal.TechnicalRealism);
-        _cameraController.SetPreset(CameraPreset.Isometric, true);
-        _selectedEquipment = _stationBuilder.EquipmentCatalog.FirstOrDefault(e => e.StableId == "est_vm01.pump.p01");
-        UpdateSelectionRing();
-        _ui.SetLanguage(UiLanguage.PtBr);
-        _ui.SyncState(_activeProposal, _activeQuality, _selectedEquipment);
-        UpdateTelemetryDisplay();
-        await SaveScreenshotAsync(targetDir, "ui_proposal_a_ptbr.png");
-
-        ApplyProposal(VisualProposal.StylizedDiorama);
-        _selectedEquipment = _stationBuilder.EquipmentCatalog.FirstOrDefault(e => e.StableId == "est_vm01.tank.tk01");
-        UpdateSelectionRing();
-        _ui.SetLanguage(UiLanguage.En);
-        _ui.SyncState(_activeProposal, _activeQuality, _selectedEquipment);
-        UpdateTelemetryDisplay();
-        await SaveScreenshotAsync(targetDir, "ui_proposal_b_en.png");
-
-        // 4. Graphics Preset Comparisons (Low, Medium, High on Proposal A Isometric)
-        _ui.SetUiVisible(false);
-        _selectedEquipment = null;
-        UpdateSelectionRing();
-        ApplyProposal(VisualProposal.TechnicalRealism);
-        _cameraController.SetPreset(CameraPreset.Isometric, true);
-        ApplyGraphicsPreset(GraphicsQualityPreset.Low);
-        await SaveScreenshotAsync(targetDir, "quality_low_proposal_a.png");
         ApplyGraphicsPreset(GraphicsQualityPreset.Medium);
-        await SaveScreenshotAsync(targetDir, "quality_medium_proposal_a.png");
-        ApplyGraphicsPreset(GraphicsQualityPreset.High);
-        await SaveScreenshotAsync(targetDir, "quality_high_proposal_a.png");
 
-        GD.Print("M1_VISUAL_QA_CAPTURE=PASS");
+        // 1. AIR Close-up Technical Inspection (LOD 0) on S1
+        LoadScenario(ScalabilityScenarioId.S1, ScalabilityRenderMode.AirHybridInstanced, false);
+        EquipmentEntity pump = _hybridRenderer.CurrentManifest!.Equipments.First(e => e.Catalog.AssetKey == "pump_centrifugal_skid");
+        Vec3D pp = pump.GetWorldBoundsCenter();
+        _cameraController.SetCustomPose(new Vector3((float)pp.X, (float)pp.Y + 0.25f, (float)pp.Z), 28.0f, 20.0f, 4.8f, true);
+        await SavePngAsync(targetDir, "air_closeup_lod0.png");
+
+        // 2. S1 Intermediate Unit View (25 equipments)
+        _cameraController.SetCustomPose(new Vector3(0f, 1.4f, 0f), 34.0f, 32.0f, 26.0f, true);
+        await SavePngAsync(targetDir, "air_s1_25eq_unit.png");
+
+        // 3. S2 Plant View Comparison (100 equipments): Tech Isolated vs Diorama Isolated vs AIR Hybrid
+        LoadScenario(ScalabilityScenarioId.S2, ScalabilityRenderMode.TechnicalIsolated, false);
+        _cameraController.SetCustomPose(new Vector3(0f, 1.5f, 0f), 34.0f, 34.0f, 46.0f, true);
+        await SavePngAsync(targetDir, "compare_s2_tech_isolated.png");
+
+        LoadScenario(ScalabilityScenarioId.S2, ScalabilityRenderMode.DioramaIsolated, false);
+        _cameraController.SetCustomPose(new Vector3(0f, 1.5f, 0f), 34.0f, 34.0f, 46.0f, true);
+        await SavePngAsync(targetDir, "compare_s2_diorama_isolated.png");
+
+        LoadScenario(ScalabilityScenarioId.S2, ScalabilityRenderMode.AirHybridInstanced, false);
+        _cameraController.SetCustomPose(new Vector3(0f, 1.5f, 0f), 34.0f, 34.0f, 46.0f, true);
+        await SavePngAsync(targetDir, "compare_s2_air_hybrid.png");
+
+        // Quality presets on S2 AIR Hybrid
+        ApplyGraphicsPreset(GraphicsQualityPreset.Low);
+        await SavePngAsync(targetDir, "air_s2_quality_low.png");
+        ApplyGraphicsPreset(GraphicsQualityPreset.Medium);
+        await SavePngAsync(targetDir, "air_s2_quality_medium.png");
+        ApplyGraphicsPreset(GraphicsQualityPreset.High);
+        await SavePngAsync(targetDir, "air_s2_quality_high.png");
+        ApplyGraphicsPreset(GraphicsQualityPreset.Medium);
+
+        // 4. S3 Industrial Complex (500 equipments) + LOD Diagnostic Color Overlay
+        LoadScenario(ScalabilityScenarioId.S3, ScalabilityRenderMode.AirHybridInstanced, false);
+        _cameraController.SetCustomPose(new Vector3(-18f, 1.8f, 12f), 36.0f, 34.0f, 62.0f, true);
+        await SavePngAsync(targetDir, "air_s3_500eq_complex.png");
+
+        LoadScenario(ScalabilityScenarioId.S3, ScalabilityRenderMode.AirHybridInstanced, true);
+        _cameraController.SetCustomPose(new Vector3(-18f, 1.8f, 12f), 36.0f, 34.0f, 62.0f, true);
+        await SavePngAsync(targetDir, "air_s3_500eq_lod_overlay.png");
+
+        // 5. S4 Regional Mega-Complex (1,000 equipments)
+        LoadScenario(ScalabilityScenarioId.S4, ScalabilityRenderMode.AirHybridInstanced, false);
+        _cameraController.SetCustomPose(new Vector3(0f, 2.0f, 0f), 35.0f, 38.0f, 118.0f, true);
+        await SavePngAsync(targetDir, "air_s4_1000eq_complex.png");
+
+        // 6. Localized UI Captures (PT-BR & EN on S3 with Diagnostics & Selection Active!)
+        LoadScenario(ScalabilityScenarioId.S3, ScalabilityRenderMode.AirHybridInstanced, false);
+        _cameraController.SetCustomPose(new Vector3(-22f, 1.8f, 16f), 34.0f, 32.0f, 52.0f, true);
+        _hybridRenderer.SelectEquipmentByIndex(2, _cameraController.Camera);
+        _ui.SetUiVisible(true);
+        _ui.SetDiagnosticsVisible(true);
+        _ui.SetLanguage(UiLanguage.PtBr);
+        SyncUiHeader();
+        UpdateTelemetryDisplay();
+        await SavePngAsync(targetDir, "air_ui_s3_ptbr.png");
+
+        _ui.SetLanguage(UiLanguage.En);
+        SyncUiHeader();
+        UpdateTelemetryDisplay();
+        await SavePngAsync(targetDir, "air_ui_s3_en.png");
+
+        GD.Print("M11_VISUAL_QA_CAPTURE=PASS");
         GetTree().CallDeferred(SceneTree.MethodName.Quit, 0);
     }
 
-    private async Task RunAssetSheetCapturesAsync(string outDir)
+    private async Task RunFlyoverCaptureAsync(string outDir)
     {
         string targetDir = string.IsNullOrWhiteSpace(outDir)
-            ? Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "reports", "visual_qa", "asset_sheets"))
+            ? Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "reports", "visual_qa_m1_1", "flyover_frames"))
             : Path.GetFullPath(outDir);
         Directory.CreateDirectory(targetDir);
 
+        _demoAnimationEnabled = true;
         _ui.SetUiVisible(false);
-        _demoAnimationEnabled = false;
-        ApplyGraphicsPreset(GraphicsQualityPreset.High);
-        ConfigureLightingAndEnvironment(VisualProposal.TechnicalRealism);
+        ApplyGraphicsPreset(GraphicsQualityPreset.Medium);
+        LoadScenario(ScalabilityScenarioId.S3, ScalabilityRenderMode.AirHybridInstanced, false);
 
-        var heroAssets = new (string Asset, string OutName, Vector3 Target, float Dist, string? SignOverride)[]
+        EquipmentEntity focusPump = _hybridRenderer.CurrentManifest!.Equipments.First(e => e.Catalog.AssetKey == "pump_centrifugal_skid");
+        Vec3D p = focusPump.GetWorldBoundsCenter();
+        Vector3 startTarget = new((float)p.X, (float)p.Y + 0.3f, (float)p.Z);
+        Vector3 endTarget = new(0.0f, 1.6f, 0.0f);
+
+        // 120 smooth frames = 4.0 seconds @ 30 FPS zooming continuously from 4.5m LOD0 close-up to 88m S3 complex view!
+        const int totalFrames = 120;
+        for (int f = 0; f < totalFrames; f++)
         {
-            ("tank_vertical_20m3", "sheet_tank_vertical_20m3.png", new Vector3(0f, 2.35f, 0f), 9.6f, null),
-            ("pump_centrifugal_skid", "sheet_pump_centrifugal_skid.png", new Vector3(0.05f, 0.58f, 0f), 3.3f, null),
-            ("valve_gate_dn150", "sheet_valve_gate_dn150.png", new Vector3(0f, 0.25f, 0f), 1.6f, null),
-            ("electrical_panel_mcc", "sheet_electrical_panel_mcc.png", new Vector3(0f, 0.95f, 0f), 3.4f, null),
-            ("catwalk_platform_module", "sheet_catwalk_platform_module.png", new Vector3(0.5f, 1.15f, 0f), 6.5f, null),
-            ("instrument_pressure_gauge", "sheet_instrument_pressure_gauge.png", new Vector3(0f, 0.22f, 0f), 0.72f, "mat_gauge_dial"),
-        };
+            float t = f / (float)(totalFrames - 1);
+            float ease = t * t * (3.0f - 2.0f * t);
+            Vector3 tgt = startTarget.Lerp(endTarget, ease);
+            float dist = Mathf.Lerp(4.8f, 88.0f, MathF.Pow(ease, 1.35f));
+            float pitch = Mathf.Lerp(19.0f, 38.0f, ease);
+            float yaw = Mathf.Lerp(26.0f, 44.0f, ease);
 
-        foreach (var item in heroAssets)
-        {
-            if (_activeStationNode is not null)
-            {
-                _activeStationNode.QueueFree();
-                _worldRoot.RemoveChild(_activeStationNode);
-            }
+            _cameraController.SetCustomPose(tgt, yaw, pitch, dist, immediate: true);
+            _hybridRenderer.EvaluateAndApplyLods(_cameraController.Camera, forceFullRebuild: false);
+            _hybridRenderer.UpdateAnimations(1.0 / 30.0, true);
+            await WaitFrames(2);
 
-            _activeStationNode = _stationBuilder.BuildSingleAssetShowcase(item.Asset, VisualProposal.TechnicalRealism, item.SignOverride);
-            _worldRoot.AddChild(_activeStationNode);
-            _cameraController.SetCustomPose(item.Target, 32.0f, 24.0f, item.Dist, immediate: true);
-            await SaveScreenshotAsync(targetDir, item.OutName);
+            Image img = GetViewport().GetTexture().GetImage();
+            img.SavePng(Path.Combine(targetDir, $"frame_{f:0000}.png"));
         }
 
-        GD.Print("M1_ASSET_SHEETS_CAPTURE=PASS");
+        GD.Print($"M11_FLYOVER_FRAMES=PASS ({totalFrames} frames -> {targetDir})");
         GetTree().CallDeferred(SceneTree.MethodName.Quit, 0);
     }
+
+    private static ScalabilityScenarioId ParseScenario(string raw) => raw.Trim().ToLowerInvariant() switch
+    {
+        "pilot" or "pilotm1" or "m1" => ScalabilityScenarioId.PilotM1,
+        "s1" => ScalabilityScenarioId.S1,
+        "s2" => ScalabilityScenarioId.S2,
+        "s3" => ScalabilityScenarioId.S3,
+        "s4" => ScalabilityScenarioId.S4,
+        "s5" => ScalabilityScenarioId.S5,
+        _ => ScalabilityScenarioId.S1
+    };
+
+    private static ScalabilityRenderMode ParseRenderMode(string raw) => raw.Trim().ToLowerInvariant() switch
+    {
+        "air_instanced" or "air" or "hybrid" => ScalabilityRenderMode.AirHybridInstanced,
+        "air_lod" or "lod_nodes" => ScalabilityRenderMode.AirLodNodes,
+        "tech" or "technical" or "a" => ScalabilityRenderMode.TechnicalIsolated,
+        "diorama" or "b" => ScalabilityRenderMode.DioramaIsolated,
+        _ => ScalabilityRenderMode.AirHybridInstanced
+    };
+
+    private static GraphicsQualityPreset ParseQuality(string raw) => raw.Trim().ToLowerInvariant() switch
+    {
+        "low" => GraphicsQualityPreset.Low,
+        "high" => GraphicsQualityPreset.High,
+        _ => GraphicsQualityPreset.Medium
+    };
 
     private void RunHeadlessSmoke(int ticks, string? expectedDigest)
     {

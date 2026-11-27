@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.1-m1.1] - 2026-11-27 — M1.1 Hybrid Art & Scalability (Adaptive Industrial Realism — Candidate for Human Approval)
+
+### Added
+- **Pure `.NET 8` Equipment Domain & Adaptive LOD Evaluator (`src/IndustrialEmpire.Core/EquipmentDomain.cs`):** Strict separation of persistent identifiable equipment entities (`EquipmentEntity`, `StableId`, `SpatialTransform`, `ConnectionPortDefinition`, `EquipmentOperationalState`, `StateRevision`) from visual LOD (`EquipmentVisualLod` 0–3), with screen-size + distance + quality-bias evaluation, `±15%` anti-thrash hysteresis, and selected-equipment LOD boost.
+- **Deterministic S1–S5 Scalability Scenarios & Simultaneous State Driver (`src/IndustrialEmpire.Application/ScalabilityScenarioGenerator.cs`):** Deterministic multi-sector complex generator producing exact identifiable equipment counts (`PilotM1=10`, `S1=25`, `S2=100`, `S3=500`, `S4=1,000`, `S5=2,500`) with plausible layouts, separate infrastructure prop counts, `EquipmentConnection`s, canonical SHA-256 layout digest, and `SimultaneousEquipmentStateDriver` for non-physical demonstrative state updates.
+- **36 Lightweight Procedural LOD2/LOD3 Proxies (`art-source/procedural/build_lod_proxies.py`):** Generated `18` `lod2/` and `18` `lod3/` GLBs preserving exact pivots, dimensions, and hollow handrail silhouettes (`OL-008`) without altering the `36` M1 GLBs or `18` `.blend` sources. Updated `assets/ASSET_REGISTRY.json` to schema `0.2.1-m1.1` (`83` verified assets, `m1_human_pilot_approved: false`).
+- **Unified AIR Material Profile & Hybrid MultiMesh Sector Renderer (`PilotMaterialLibrary.cs`, `HybridWorldRenderer.cs`):** Implemented `VisualProposal.AdaptiveHybrid` sharing all 17 calibrated PBR slots across LOD 0–3 with `VertexColorUseAsAlbedo = true` for zero-draw-call `MultiMesh.SetInstanceColor` operational state tinting, sector-clustered `MultiMeshInstance3D` batching (LOD 1–3 + props), capped `LOD 0` animated nodes (`40` max, selected prioritized), analytical C# raycast selection across `2,500` equipments, and optional LOD 0–3 color debug overlay.
+- **Interactive Scale Navigation UI & Diagnostics (`PilotCameraController.cs`, `PilotUiController.cs`, `PilotLocalization.cs`):** Added scenario selector (`M1`, `S1`–`S5`), 4-mode renderer/proposal comparator (`AIR Hybrid`, `AIR LOD Nodes`, `Technical Isolated`, `Diorama Isolated`), sector `Prev/Next` navigation, adaptive zoom up to `240 m`, and collapsible Diagnostics drawer (`LOD 0–3` counts, LOD overlay toggle, simultaneous state update toggle, LOD eval / State sync ms) in PT-BR & EN.
+- **M1.1 Visual QA, Flyover Video, Progressive Benchmarks & Tests:** Added `HybridLodDomainTests.cs` (4 unit tests), `M11ScalabilityTests.cs` (8 integration test cases -> `23/23` xUnit tests passing), `--m11-capture` (13 real `1600×900` PNGs), `--m11-flyover-frames` + FFmpeg `air_scale_navigation.mp4` (`120` frames @ 30 FPS), `run-m1.1-benchmarks.ps1` + `aggregate_m11_benchmarks.py` (`28` real runs across `S1`–`S5`, modes, renderers, resolutions, and state stress), `verify-m1.1.ps1`, `HYBRID_LOD_AND_SCALABILITY.md`, `ADR-004`, `DEC-014`, `OL-008`, `OL-009`, and `reports/M1_1_HYBRID_SCALABILITY_REPORT.md`.
+
+### Changed
+- **Renderer Evidence at Scale (`ADR-004`, `OL-009`):** Confirmed Vulkan `forward_plus` outperforms OpenGL `gl_compatibility` across `S3–S5` (`29.5 FPS` / `P95 36.4 ms` vs `20.5 FPS` / `P95 122.9 ms` at `S4 1,000 eq`), retaining `gl_compatibility` strictly as a low-VRAM (`~101 MB`) legacy fallback.
+
 ## [0.2.0-m1] - 2026-11-27 — M1 Art & Technology Pilot (Candidate for Human Approval)
 
 ### Added

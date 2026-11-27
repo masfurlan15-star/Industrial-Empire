@@ -78,3 +78,25 @@ Evidence-based engineering lessons derived strictly from real failures, proven r
 - **Fix Applied:** Disabled redundant triplanar sampling in `PilotMaterialLibrary.cs` (relying on Blender's authored `apply_box_uv` coordinates), configured `directional_shadow/size = 2048` in `project.godot`, switched Medium AA to `FXAA`, and adopted `forward_plus` as primary PC renderer (`ADR-003`).
 - **Prevention Mechanism:** Before/after benchmark JSON archives (`reports/benchmarks/pre_optimization/` vs `reports/benchmarks/raw/`) and `tools/automation/run-m1-benchmarks.ps1`.
 - **Reusable Rule:** Never enable triplanar mapping on procedural meshes that already carry clean authored UVs, keep shadow atlas at `2048` for mid-tier presets, reserve `SSAO + MSAA` for discrete GPU `High` presets, and always choose renderers from real hardware measurements rather than assumptions.
+
+---
+
+## OL-008 — Solid-box LOD2/LOD3 proxies create yellow roof-slab and tank-cap artifacts in mid/far views
+- **Date:** 2026-11-27
+- **Milestone:** M1.1 Hybrid Art & Scalability (`0.2.1`)
+- **Symptom:** Pass 1 Visual QA captures (`compare_s2_air_hybrid.png`, `air_s3_500eq_complex.png`, `air_s4_1000eq_complex.png`) showed bright solid yellow rectangular roofs over catwalks and yellow circular bottle-caps on distant vertical tanks.
+- **Verified Root Cause:** Initial LOD2/LOD3 proxy geometry in `art-source/procedural/build_lod_proxies.py` approximated catwalk safety handrails as a single solid ochre prism and tank top railings as a solid ochre cylinder cap; combined with aggressive LOD1/LOD2 distance thresholds, these solid yellow volumes replaced open railings too close to the camera.
+- **Fix Applied:** Replaced solid handrail volumes in `build_lod_proxies.py` with hollow thin perimeter handrail segments (preserving open interior visibility at ~180 tris for catwalk LOD2 and ~152 tris for tank LOD3), and raised `AdaptiveLodEvaluator` base thresholds to `Lod1MaxDistance = 54 m` and `Lod2MaxDistance = 112 m`. Re-exported all 36 proxies, re-validated the 83-asset registry, and verified clean silhouettes in Pass 2 captures + 120-frame flyover MP4.
+- **Prevention Mechanism:** Mandatory visual inspection of real rendered PNGs across S1–S4 (`docs/art/VISUAL_QA.md`) after any LOD proxy generation.
+- **Reusable Rule:** Never approximate hollow industrial safety railings, cages, or catwalks with solid colored bounding boxes in LOD2/LOD3 proxies; preserve negative space with thin perimeter rails or omit top caps cleanly at LOD3.
+
+---
+
+## OL-009 — Renderer performance inverts at industrial plant scale: Vulkan `forward_plus` beats OpenGL `gl_compatibility` on `S3–S5`
+- **Date:** 2026-11-27
+- **Milestone:** M1.1 Hybrid Art & Scalability (`0.2.1`)
+- **Symptom:** Whereas OpenGL `gl_compatibility` outperformed Vulkan `forward_plus` on the 10-equipment M1 pilot (`61.3` vs `45.7 FPS` @ 720p), scaling up to `500–2,500` equipments (`S3–S5`) reversed the ranking: `gl_compatibility` suffered severe frame-time spikes (`P95 = 78.5–122.9 ms`, `1% low = 7.0–8.4 FPS`) and higher draw counts (`334–534` draws).
+- **Verified Root Cause:** Godot's `gl_compatibility` OpenGL backend incurs higher per-batch driver overhead and lacks Vulkan's batched instancing/depth-prepass efficiency when rendering hundreds of sector `MultiMeshInstance3D` batches with shadows and per-instance state colors, even though it saves ~85 MB VRAM (`~101 MB` vs `~186 MB`).
+- **Fix Applied:** Confirmed Vulkan `forward_plus` as primary PC renderer at all scales in `ADR-004` (`29.5 FPS` / `P95 36.4 ms` on `S4 1,000 eq` vs `20.5 FPS` / `P95 122.9 ms` on `gl_compatibility`), documenting `gl_compatibility` strictly as a low-VRAM legacy fallback.
+- **Prevention Mechanism:** Progressive multi-scale renderer comparisons in `tools/automation/run-m1.1-benchmarks.ps1` and `reports/benchmarks_m1_1/M1_1_BENCHMARK_SUMMARY.md`.
+- **Reusable Rule:** Never extrapolate renderer selection from a single small pilot scene; always re-benchmark renderers under realistic multi-sector instanced complexity (`500+` equipments) and evaluate `1% Low` and `P95` frame times alongside average FPS.

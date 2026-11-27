@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Industrial Empire — M1 Art & Technology Pilot (v0.2.0)"
-config/description="M1 Art & Technology Pilot (v0.2.0 Candidate) — Two comparable industrial visual proposals on Godot 4.7.2 .NET + Industrial Simulation Core."
+config/name="Industrial Empire — M1.1 Adaptive Industrial Realism (v0.2.1)"
+config/description="M1.1 Hybrid Art & Scalability (v0.2.1) — Adaptive Industrial Realism (AIR), LOD 0-3 with hysteresis, sector MultiMesh instancing, and S1-S5 scalability lab."
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 

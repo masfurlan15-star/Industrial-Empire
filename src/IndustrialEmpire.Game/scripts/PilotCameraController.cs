@@ -32,6 +32,12 @@ public partial class PilotCameraController : Node3D
     private bool _orbiting;
     private bool _panning;
     public bool BenchmarkSweepEnabled { get; set; }
+    public bool BenchmarkStaticCamera { get; set; }
+    public float MaxZoomDistance { get; set; } = 36.0f;
+    public float PanBoundX { get; set; } = 14.0f;
+    public float PanBoundZ { get; set; } = 12.0f;
+    private Vector3 _sweepCenter = new(0.0f, 1.35f, 0.2f);
+    private float _sweepBaseDistance = 13.8f;
     private float _sweepTime;
 
     public override void _Ready()
@@ -40,12 +46,27 @@ public partial class PilotCameraController : Node3D
         {
             Name = "PilotCamera3D",
             Fov = 36.0f, // Subtle telephoto isometric compression matching industrial city/factory sims
-            Near = 0.1f,
-            Far = 220.0f,
+            Near = 0.15f,
+            Far = 520.0f,
             Current = true
         };
         AddChild(Camera);
         ApplyTransformImmediate();
+    }
+
+    public void ConfigureBoundsForWorld(float spanX, float spanZ)
+    {
+        PanBoundX = Math.Max(14.0f, spanX * 0.60f);
+        PanBoundZ = Math.Max(12.0f, spanZ * 0.60f);
+        MaxZoomDistance = Math.Clamp(Math.Max(spanX, spanZ) * 1.45f, 32.0f, 240.0f);
+    }
+
+    public void ConfigureSweepAnchor(Vector3 center, float baseDistance)
+    {
+        _sweepCenter = center;
+        _sweepBaseDistance = baseDistance;
+        _sweepTime = 0.0f;
+        SetCustomPose(center, 34.0f, 32.0f, baseDistance, immediate: true);
     }
 
     public void SetPreset(CameraPreset preset, bool immediate = false)
@@ -93,7 +114,7 @@ public partial class PilotCameraController : Node3D
         _desiredTarget = target;
         _desiredYawDeg = yawDeg;
         _desiredPitchDeg = Math.Clamp(pitchDeg, 8.0f, 78.0f);
-        _desiredDistance = Math.Clamp(distance, 2.0f, 36.0f);
+        _desiredDistance = Math.Clamp(distance, 2.0f, MaxZoomDistance);
 
         if (immediate)
         {
@@ -108,12 +129,12 @@ public partial class PilotCameraController : Node3D
     public void FocusOn(Vector3 point, float distance)
     {
         _desiredTarget = point;
-        _desiredDistance = Math.Clamp(distance, 2.2f, 26.0f);
+        _desiredDistance = Math.Clamp(distance, 2.2f, MaxZoomDistance);
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (BenchmarkSweepEnabled)
+        if (BenchmarkSweepEnabled || BenchmarkStaticCamera)
         {
             return;
         }
@@ -130,11 +151,11 @@ public partial class PilotCameraController : Node3D
             }
             else if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed)
             {
-                _desiredDistance = Math.Clamp(_desiredDistance * 0.90f, 2.2f, 32.0f);
+                _desiredDistance = Math.Clamp(_desiredDistance * 0.88f, 2.2f, MaxZoomDistance);
             }
             else if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed)
             {
-                _desiredDistance = Math.Clamp(_desiredDistance * 1.11f, 2.2f, 32.0f);
+                _desiredDistance = Math.Clamp(_desiredDistance * 1.14f, 2.2f, MaxZoomDistance);
             }
         }
         else if (@event is InputEventMouseMotion mm)
@@ -155,13 +176,18 @@ public partial class PilotCameraController : Node3D
     {
         float dt = (float)delta;
 
+        if (BenchmarkStaticCamera)
+        {
+            return;
+        }
+
         if (BenchmarkSweepEnabled)
         {
             _sweepTime += dt;
-            _yawDeg = 34.0f + MathF.Sin(_sweepTime * 0.35f) * 42.0f;
-            _pitchDeg = 31.0f + MathF.Cos(_sweepTime * 0.22f) * 8.0f;
-            _distance = 13.8f + MathF.Sin(_sweepTime * 0.28f) * 3.0f;
-            _target = new Vector3(0.0f, 1.35f, 0.2f);
+            _yawDeg = 34.0f + MathF.Sin(_sweepTime * 0.30f) * 38.0f;
+            _pitchDeg = 32.0f + MathF.Cos(_sweepTime * 0.20f) * 9.0f;
+            _distance = _sweepBaseDistance + MathF.Sin(_sweepTime * 0.26f) * (_sweepBaseDistance * 0.28f);
+            _target = _sweepCenter;
             ApplyTransformImmediate();
             return;
         }
@@ -174,7 +200,7 @@ public partial class PilotCameraController : Node3D
         if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) move.X += 1.0f;
         if (move.LengthSquared() > 0.01f)
         {
-            move = move.Normalized() * dt * (_distance * 0.65f);
+            move = move.Normalized() * dt * (_distance * 0.70f);
             PanCamera(move.X, move.Y);
         }
 
@@ -194,9 +220,9 @@ public partial class PilotCameraController : Node3D
         Vector3 forward = new(MathF.Sin(yawRad), 0.0f, MathF.Cos(yawRad));
         _desiredTarget += right * rightDelta + forward * forwardDelta;
         _desiredTarget = new Vector3(
-            Math.Clamp(_desiredTarget.X, -11.0f, 11.0f),
-            Math.Clamp(_desiredTarget.Y, 0.2f, 5.0f),
-            Math.Clamp(_desiredTarget.Z, -9.0f, 9.0f));
+            Math.Clamp(_desiredTarget.X, -PanBoundX, PanBoundX),
+            Math.Clamp(_desiredTarget.Y, 0.2f, 8.0f),
+            Math.Clamp(_desiredTarget.Z, -PanBoundZ, PanBoundZ));
     }
 
     private void ApplyTransformImmediate()

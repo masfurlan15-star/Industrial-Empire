@@ -40,6 +40,7 @@ def main() -> int:
     ph_manifest = repo_root / "art-source" / "references" / "polyhaven_cc0_manifest.json"
     proc_tex_manifest = repo_root / "art-source" / "procedural" / "procedural_textures_manifest.json"
     mesh_manifest = repo_root / "art-source" / "procedural" / "generated_meshes_manifest.json"
+    lod_proxy_manifest = repo_root / "art-source" / "procedural" / "generated_lod_proxies_manifest.json"
     registry_path = repo_root / "assets" / "ASSET_REGISTRY.json"
 
     assets: list[dict] = []
@@ -110,42 +111,43 @@ def main() -> int:
                 }
             )
 
-    if mesh_manifest.exists():
-        for entry in json.loads(mesh_manifest.read_text(encoding="utf-8")):
-            assets.append(
-                {
-                    "asset_id": entry["asset_id"],
-                    "type": "mesh_glb",
-                    "family": entry["family"],
-                    "source_kind": "procedural",
-                    "source_url": entry["script"],
-                    "creator": "Industrial Empire Project (Blender Python Procedural Kit)",
-                    "license_id": "PROPRIETARY-ORIGINAL",
-                    "license_url": "licenses/ASSET_LICENSES.md",
-                    "license_evidence_path": "licenses/ASSET_LICENSES.md",
-                    "retrieved_at": entry["generated_at"],
-                    "attribution": "Original project procedural 3D model.",
-                    "commercial_use_verified": True,
-                    "redistribution_constraints": "Original project asset (Blender output is not subject to Blender GPL).",
-                    "source_hash": f"sha256:{entry['sha256']}",
-                    "derived_from": entry["source_blend"] or entry["script"],
-                    "tool_version": entry["tool_version"],
-                    "generation_notes": f"Profile={entry['profile']}; objects={','.join(entry['objects'])}; materials={len(entry['materials'])}.",
-                    "changes": "Initial M1 pilot modular kit export (meters, Y-up GLB).",
-                    "runtime_path": entry["runtime_path"],
-                    "review_status": "candidate",
-                    "reviewer": "",
-                    "review_date": "",
-                    "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
-                    "performance_notes": f"triangles={entry['triangles']}, vertices={entry['vertices']}, glb_kb={entry['size_bytes'] // 1024}.",
-                }
-            )
+    for manifest_file in (mesh_manifest, lod_proxy_manifest):
+        if manifest_file.exists():
+            for entry in json.loads(manifest_file.read_text(encoding="utf-8")):
+                assets.append(
+                    {
+                        "asset_id": entry["asset_id"],
+                        "type": "mesh_glb",
+                        "family": entry["family"],
+                        "source_kind": "procedural",
+                        "source_url": entry["script"],
+                        "creator": "Industrial Empire Project (Blender Python Procedural Kit)",
+                        "license_id": "PROPRIETARY-ORIGINAL",
+                        "license_url": "licenses/ASSET_LICENSES.md",
+                        "license_evidence_path": "licenses/ASSET_LICENSES.md",
+                        "retrieved_at": entry["generated_at"],
+                        "attribution": "Original project procedural 3D model.",
+                        "commercial_use_verified": True,
+                        "redistribution_constraints": "Original project asset (Blender output is not subject to Blender GPL).",
+                        "source_hash": f"sha256:{entry['sha256']}",
+                        "derived_from": entry["source_blend"] or entry["script"],
+                        "tool_version": entry["tool_version"],
+                        "generation_notes": f"Profile={entry['profile']}; objects={','.join(entry['objects'])}; materials={len(entry['materials'])}.",
+                        "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
+                        "runtime_path": entry["runtime_path"],
+                        "review_status": "candidate",
+                        "reviewer": "",
+                        "review_date": "",
+                        "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+                        "performance_notes": f"triangles={entry['triangles']}, vertices={entry['vertices']}, glb_kb={entry['size_bytes'] // 1024}.",
+                    }
+                )
 
     registry = {
-        "schema_version": "0.2.0-m1",
+        "schema_version": "0.2.1-m1.1",
         "project": "Industrial Empire",
         "m1_human_pilot_approved": False,
-        "policy_note": "M1 Art & Technology Pilot candidates only. All entries remain review_status='candidate' until explicit human approval of the rendered M1 pilot.",
+        "policy_note": "M1.1 Adaptive Industrial Realism (AIR) conceptual hybrid direction approved; concrete M1.1 implementation remains review_status='candidate' until user evaluation.",
         "required_asset_fields": REQUIRED_FIELDS,
         "allowed_source_kinds": ["original", "procedural", "external", "AI-assisted"],
         "allowed_review_statuses": ["placeholder", "candidate", "approved", "rejected"],

@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using Godot;
+using IndustrialEmpire.Core;
 
 namespace IndustrialEmpire.Game;
 
 public enum VisualProposal
 {
-    TechnicalRealism = 0, // Proposal A — Realismo Industrial Técnico
-    StylizedDiorama = 1   // Proposal B — Diorama Industrial Estilizado
+    TechnicalRealism = 0, // M1 Proposal A — Realismo Industrial Técnico
+    StylizedDiorama = 1,  // M1 Proposal B — Diorama Industrial Estilizado
+    AdaptiveHybrid = 2    // M1.1 Adaptive Industrial Realism (AIR) — Unified Hybrid Identity
 }
 
 public enum GraphicsQualityPreset
@@ -24,12 +26,30 @@ public sealed class PilotMaterialLibrary
 {
     private readonly Dictionary<string, Texture2D?> _texCache = new();
     private readonly Dictionary<VisualProposal, Dictionary<string, StandardMaterial3D>> _palettes = new();
+    private readonly Dictionary<EquipmentVisualLod, StandardMaterial3D> _lodDebugMaterials = new();
 
     public PilotMaterialLibrary()
     {
         _palettes[VisualProposal.TechnicalRealism] = BuildTechnicalRealismPalette();
         _palettes[VisualProposal.StylizedDiorama] = BuildStylizedDioramaPalette();
+        _palettes[VisualProposal.AdaptiveHybrid] = BuildAdaptiveHybridPalette();
+
+        _lodDebugMaterials[EquipmentVisualLod.Lod0Technical] = MakePbr(new Color("#3A7CA5"), 0.05f, 0.55f);
+        _lodDebugMaterials[EquipmentVisualLod.Lod1Diorama] = MakePbr(new Color("#5A8F69"), 0.05f, 0.58f);
+        _lodDebugMaterials[EquipmentVisualLod.Lod2Simplified] = MakePbr(new Color("#C89B46"), 0.05f, 0.62f);
+        _lodDebugMaterials[EquipmentVisualLod.Lod3Aggregate] = MakePbr(new Color("#A95B45"), 0.05f, 0.68f);
     }
+
+    public StandardMaterial3D GetLodDebugMaterial(EquipmentVisualLod lod) => _lodDebugMaterials[lod];
+
+    public static Color GetOperationalStateTint(EquipmentOperationalState state) => state switch
+    {
+        EquipmentOperationalState.Running => Colors.White,
+        EquipmentOperationalState.Standby => new Color(0.86f, 0.88f, 0.91f),
+        EquipmentOperationalState.Maintenance => new Color(1.00f, 0.92f, 0.72f),
+        EquipmentOperationalState.Faulted => new Color(1.00f, 0.70f, 0.64f),
+        _ => Colors.White
+    };
 
     public StandardMaterial3D GetMaterial(VisualProposal proposal, string slotName)
     {
@@ -114,7 +134,9 @@ public sealed class PilotMaterialLibrary
             Uv1Scale = new Vector3(uvScale, uvScale, uvScale),
             // Blender procedural meshes carry authored world-scale box UVs (apply_box_uv);
             // avoid triplanar 3x fragment texture bandwidth overhead on integrated GPUs (OL-007).
-            Uv1Triplanar = false
+            Uv1Triplanar = false,
+            // Enables zero-draw-call operational state tinting via MultiMesh.SetInstanceColor (white = neutral).
+            VertexColorUseAsAlbedo = true
         };
 
         if (!string.IsNullOrEmpty(albedoTex))
@@ -460,5 +482,152 @@ public sealed class PilotMaterialLibrary
         };
 
         return m;
+    }
+
+    /// <summary>
+    /// Unified Adaptive Industrial Realism (AIR) palette shared identically across LOD 0, 1, 2, and 3.
+    /// Marries Proposal A's tactile CC0 PBR wear/micro-detail with Proposal B's crisp isometric legibility.
+    /// </summary>
+    private Dictionary<string, StandardMaterial3D> BuildAdaptiveHybridPalette()
+    {
+        const string cc0 = "res://assets/textures/pbr_cc0";
+        const string proc = "res://assets/textures/procedural";
+
+        return new Dictionary<string, StandardMaterial3D>
+        {
+            ["mat_painted_steel_primary"] = MakePbr(
+                tint: new Color("#CDE3F0"),
+                metallic: 0.06f,
+                roughness: 0.62f,
+                albedoTex: $"{cc0}/industrial_painted_steel_base/industrial_painted_steel_base_albedo.jpg",
+                normalTex: $"{cc0}/industrial_painted_steel_base/industrial_painted_steel_base_normal.jpg",
+                normalScale: 0.26f,
+                roughTex: $"{proc}/industrial_wear_roughness_mask.png",
+                aoTex: $"{cc0}/industrial_painted_steel_base/industrial_painted_steel_base_ao.jpg",
+                uvScale: 0.50f),
+
+            ["mat_painted_steel_secondary"] = MakePbr(
+                tint: new Color("#5E7D68"),
+                metallic: 0.06f,
+                roughness: 0.60f,
+                normalTex: $"{cc0}/industrial_steel_plate/industrial_steel_plate_normal.jpg",
+                normalScale: 0.22f,
+                roughTex: $"{proc}/industrial_wear_roughness_mask.png",
+                uvScale: 0.75f),
+
+            ["mat_steel_structural"] = MakePbr(
+                tint: new Color("#B4BEC4"),
+                metallic: 0.66f,
+                roughness: 0.56f,
+                albedoTex: $"{cc0}/industrial_steel_plate/industrial_steel_plate_albedo.jpg",
+                normalTex: $"{cc0}/industrial_steel_plate/industrial_steel_plate_normal.jpg",
+                normalScale: 0.30f,
+                roughTex: $"{cc0}/industrial_steel_plate/industrial_steel_plate_roughness.jpg",
+                uvScale: 0.90f),
+
+            ["mat_steel_galvanized"] = MakePbr(
+                tint: new Color("#E0E6E8"),
+                metallic: 0.74f,
+                roughness: 0.46f,
+                albedoTex: $"{cc0}/industrial_galvanized_metal/industrial_galvanized_metal_albedo.jpg",
+                normalTex: $"{cc0}/industrial_galvanized_metal/industrial_galvanized_metal_normal.jpg",
+                normalScale: 0.20f,
+                roughTex: $"{cc0}/industrial_galvanized_metal/industrial_galvanized_metal_roughness.jpg",
+                uvScale: 0.85f),
+
+            ["mat_stainless_steel"] = MakePbr(
+                tint: new Color("#CFD6DA"),
+                metallic: 0.86f,
+                roughness: 0.34f,
+                normalTex: $"{cc0}/industrial_steel_plate/industrial_steel_plate_normal.jpg",
+                normalScale: 0.14f,
+                uvScale: 1.5f),
+
+            ["mat_concrete"] = MakePbr(
+                tint: new Color("#E2DFD5"),
+                metallic: 0.0f,
+                roughness: 0.88f,
+                albedoTex: $"{cc0}/industrial_concrete_floor/industrial_concrete_floor_albedo.jpg",
+                normalTex: $"{cc0}/industrial_concrete_floor/industrial_concrete_floor_normal.jpg",
+                normalScale: 0.38f,
+                roughTex: $"{cc0}/industrial_concrete_floor/industrial_concrete_floor_roughness.jpg",
+                aoTex: $"{cc0}/industrial_concrete_floor/industrial_concrete_floor_ao.jpg",
+                uvScale: 0.30f),
+
+            ["mat_rubber_gasket"] = MakePbr(new Color("#25292D"), 0.0f, 0.84f),
+
+            ["mat_safety_accent"] = MakePbr(
+                tint: new Color("#C49B4E"),
+                metallic: 0.05f,
+                roughness: 0.54f,
+                roughTex: $"{proc}/industrial_wear_roughness_mask.png",
+                uvScale: 1.0f),
+
+            ["mat_valve_accent"] = MakePbr(
+                tint: new Color("#98644B"),
+                metallic: 0.07f,
+                roughness: 0.55f,
+                normalTex: $"{cc0}/industrial_steel_plate/industrial_steel_plate_normal.jpg",
+                normalScale: 0.18f,
+                uvScale: 1.2f),
+
+            ["mat_panel_enclosure"] = MakePbr(
+                tint: new Color("#B4B9B5"),
+                metallic: 0.08f,
+                roughness: 0.54f,
+                roughTex: $"{proc}/industrial_wear_roughness_mask.png",
+                uvScale: 0.85f),
+
+            ["mat_glass_gauge"] = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.85f, 0.91f, 0.93f, 0.27f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                Metallic = 0.07f,
+                Roughness = 0.13f
+            },
+
+            ["mat_grating_deck"] = MakePbr(
+                tint: new Color("#B0B8BC"),
+                metallic: 0.72f,
+                roughness: 0.50f,
+                albedoTex: $"{proc}/industrial_grating_albedo.png",
+                normalTex: $"{proc}/industrial_grating_normal.png",
+                normalScale: 0.68f,
+                roughTex: $"{proc}/industrial_grating_roughness.png",
+                uvScale: 2.2f),
+
+            ["mat_sign_face"] = MakePbr(new Color("#FFFFFF"), 0.04f, 0.45f, albedoTex: $"{proc}/station_sign_est_vm_01.png"),
+            ["mat_gauge_dial"] = MakePbr(new Color("#FFFFFF"), 0.02f, 0.42f, albedoTex: $"{proc}/pressure_gauge_dial.png"),
+
+            ["mat_hmi_screen"] = new StandardMaterial3D
+            {
+                AlbedoColor = new Color("#FFFFFF"),
+                AlbedoTexture = LoadTex($"{proc}/mcc_hmi_faceplate.png"),
+                EmissionEnabled = true,
+                EmissionTexture = LoadTex($"{proc}/mcc_hmi_faceplate.png"),
+                EmissionEnergyMultiplier = 0.38f,
+                Roughness = 0.27f,
+                Metallic = 0.02f
+            },
+
+            ["mat_yard_asphalt"] = MakePbr(
+                tint: new Color("#84888A"),
+                metallic: 0.0f,
+                roughness: 0.91f,
+                albedoTex: $"{cc0}/industrial_yard_asphalt/industrial_yard_asphalt_albedo.jpg",
+                normalTex: $"{cc0}/industrial_yard_asphalt/industrial_yard_asphalt_normal.jpg",
+                normalScale: 0.48f,
+                roughTex: $"{cc0}/industrial_yard_asphalt/industrial_yard_asphalt_roughness.jpg",
+                uvScale: 6.0f),
+
+            ["mat_yard_terrain"] = MakePbr(
+                tint: new Color("#838073"),
+                metallic: 0.0f,
+                roughness: 0.96f,
+                albedoTex: $"{cc0}/industrial_concrete_wall/industrial_concrete_wall_albedo.jpg",
+                normalTex: $"{cc0}/industrial_concrete_wall/industrial_concrete_wall_normal.jpg",
+                normalScale: 0.32f,
+                uvScale: 18.0f)
+        };
     }
 }
