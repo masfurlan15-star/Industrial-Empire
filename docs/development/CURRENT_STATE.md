@@ -3,7 +3,7 @@
 - **Active Milestone:** M0 Foundation (`0.1.0`) — **Execution complete (awaiting user review; do NOT start M1 without authorization)**
 - **Last Verified Date:** 2026-11-27
 - **Baseline Pre-Production Commit:** `2c836ed`
-- **M0 Foundation Checkpoint Commit:** *(recorded on M0 commit)*
+- **M0 Foundation Checkpoint Commit:** `d51d17c` (`d51d17c0e244d8bf6e2a3b1f70ec6a3610a3e251`)
 - **Primary Agent / Effective Model:** Google Antigravity — Gemini 4 Neon (High)
 
 ## Objective (M0)

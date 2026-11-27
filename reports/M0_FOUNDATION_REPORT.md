@@ -6,7 +6,7 @@
 - **Agente principal:** Google Antigravity
 - **Configuração efetiva do modelo:** Gemini 4 Neon (High) *(verificada via configuração da sessão; uso de cota/tokens não verificável localmente — marcado como não verificado)*
 - **Commit baseline (documentação 0.1.0 intacta):** `2c836ed`
-- **Commit checkpoint M0:** *(ver seção 11 — atualizado imediatamente após o commit principal)*
+- **Commit checkpoint M0 (código, testes, scripts, skills e logs):** `d51d17c` (`d51d17c0e244d8bf6e2a3b1f70ec6a3610a3e251`)
 - **Status geral do marco:** **PASS com 1 bloqueio não-crítico explicitamente registrado** (`Exportação Windows .exe` = `BLOCKED` por ausência dos templates `4.7.2.stable.mono` de ~1,15 GB, não baixados sem autorização). Todos os gates obrigatórios de fundação técnica, Core puro, testes, determinismo, round-trip experimental, integração Godot 4 .NET headless, automação, skills, licenciamento M0, segurança operacional e Git local atingiram **PASS**.
 
 ---
@@ -214,4 +214,5 @@ Quando o usuário autorizar o avanço para o **M1**:
 
 - **Branch:** `main` (repositório estritamente local; nenhum remoto configurado)
 - **Commit baseline (0.1.0 original):** `2c836ed`
-- **Commit M0 Foundation:** *(ver linha final atualizada pós-commit)*
+- **Commit M0 Foundation (implementação e evidências):** `d51d17c` (`d51d17c0e244d8bf6e2a3b1f70ec6a3610a3e251`)
+- **Estado da árvore de trabalho:** limpo após commit final de referência do hash.
