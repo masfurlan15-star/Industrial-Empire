@@ -1,107 +1,119 @@
 ﻿=== [1/2] Running Pure .NET Unit & Integration Tests (xUnit) ===
-Compilação de 27/11/2026 13:28:39 iniciada.
+Compilação de 27/11/2026 15:35:42 iniciada.
      1>Projeto "C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\IndustrialEmpire.sln" no nó 1 (VSTest destino(s)).
      1>ValidateSolutionConfiguration:
          Compilando a configuração de solução "Release|Any CPU".
-Execução de teste para C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\tests\unit\IndustrialEmpire.Core.Tests\bin\Release\net8.0\IndustrialEmpire.Core.Tests.dll (.NETCoreApp,Version=v8.0)
 Execução de teste para C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\tests\integration\IndustrialEmpire.Integration.Tests\bin\Release\net8.0\IndustrialEmpire.Integration.Tests.dll (.NETCoreApp,Version=v8.0)
+Execução de teste para C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\tests\unit\IndustrialEmpire.Core.Tests\bin\Release\net8.0\IndustrialEmpire.Core.Tests.dll (.NETCoreApp,Version=v8.0)
 1 arquivos de teste no total corresponderam ao padrão especificado.
 1 arquivos de teste no total corresponderam ao padrão especificado.
 [xUnit.net 00:00:00.01] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 8.0.23)
-[xUnit.net 00:00:00.02] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 8.0.23)
-[xUnit.net 00:00:00.49]   Discovering: IndustrialEmpire.Integration.Tests
-[xUnit.net 00:00:00.49]   Discovering: IndustrialEmpire.Core.Tests
-[xUnit.net 00:00:00.78]   Discovered:  IndustrialEmpire.Core.Tests
-[xUnit.net 00:00:00.95]   Starting:    IndustrialEmpire.Core.Tests
-[xUnit.net 00:00:00.98]   Discovered:  IndustrialEmpire.Integration.Tests
-[xUnit.net 00:00:01.16]   Starting:    IndustrialEmpire.Integration.Tests
-  Aprovado IndustrialEmpire.Core.Tests.HybridLodDomainTests.WorldPortTransform_YawRotationPreservesExactMetricDistance [50 ms]
-  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.SparseLdltSolver_SolvesSpdSystemToMachinePrecisionAndDetectsSingularMatrix [49 ms]
-  Aprovado IndustrialEmpire.Core.Tests.HybridLodDomainTests.SelectionBoost_PromotesSelectedEquipmentToDetailedLod [19 ms]
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.DifferentSeeds_ProduceDifferentCanonicalDigests [212 ms]
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.FixedSeed_TwoIndependentSessionsProduceIdenticalCanonicalDigest [4 ms]
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.StableId_RejectsEmptyOrWhitespace [30 ms]
-  Aprovado IndustrialEmpire.Core.Tests.HybridLodDomainTests.LodEvaluation_DoesNotAlterEquipmentIdentityStateOrPorts [193 ms]
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 8.0.23)
+[xUnit.net 00:00:00.72]   Discovering: IndustrialEmpire.Core.Tests
+[xUnit.net 00:00:00.65]   Discovering: IndustrialEmpire.Integration.Tests
+[xUnit.net 00:00:00.81]   Discovered:  IndustrialEmpire.Core.Tests
+[xUnit.net 00:00:00.88]   Starting:    IndustrialEmpire.Core.Tests
+[xUnit.net 00:00:01.04]   Discovered:  IndustrialEmpire.Integration.Tests
+[xUnit.net 00:00:01.11]   Starting:    IndustrialEmpire.Integration.Tests
+  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.SparseLdltSolver_SolvesSpdSystemToMachinePrecisionAndDetectsSingularMatrix [433 ms]
+  Aprovado IndustrialEmpire.Core.Tests.HybridLodDomainTests.WorldPortTransform_YawRotationPreservesExactMetricDistance [431 ms]
+  Aprovado IndustrialEmpire.Core.Tests.HybridLodDomainTests.SelectionBoost_PromotesSelectedEquipmentToDetailedLod [5 ms]
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.DifferentSeeds_ProduceDifferentCanonicalDigests [446 ms]
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.FixedSeed_TwoIndependentSessionsProduceIdenticalCanonicalDigest [3 ms]
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.StableId_RejectsEmptyOrWhitespace [1 ms]
+  Aprovado IndustrialEmpire.Core.Tests.HybridLodDomainTests.LodEvaluation_DoesNotAlterEquipmentIdentityStateOrPorts [12 ms]
   Aprovado IndustrialEmpire.Core.Tests.HybridLodDomainTests.LodHysteresis_PreventsOscillationNearBoundary [< 1 ms]
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.AssetWearLimit_TransitionsToFaultedAndBlocksRestart [132 ms]
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.SnapshotRestore_PreservesStateAndContinuedDeterministicSequence [47 ms]
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.CoreAssembly_MustNotReferenceGodotOrDatabasePackages [12 ms]
-  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.SnapshotRestore_RejectsInvalidInvariants [3 ms]
-  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.Solver_HandlesBidirectionalReverseFlowWhenAllowedAndNonOverflowTankBoundary [415 ms]
-  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.TimeEngine_IsCompletelyIndependentOfRenderingFpsAndCameraLod [13 ms]
-  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.PhysicalValidation_RejectsNonFiniteAndInvalidSpecs [15 ms]
-  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.DarcyWeisbachFriction_MatchesHagenPoiseuilleInLaminarAndIsMonotoneAcrossAllRegimes [6 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.ApplicationIntegrationTests.WorkspaceService_CommandValidationAndQueryConsistency [362 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M1AssetPipelineTests.ProceduralMeshKit_BothProfilesShareAllModularAssetsAndDioramaReducesTriangles [254 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.SimultaneousStateDriver_Updates2500EquipmentsDeterministicallyWithinBudget [472 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S2, expectedCount: 100) [16 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H10_DisconnectedDiagnostics) [522 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H08_RecirculationLoop) [61 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S4, expectedCount: 1000) [82 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: PilotM1, expectedCount: 10) [< 1 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H04_PumpSystemCurve) [17 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H07_BranchedNetwork) [9 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H02_TankToTankGravity) [13 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H01_TankMassBalance) [85 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H06_ValveThrottleShutoff) [9 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H05_ParallelPumps) [16 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M1AssetPipelineTests.AssetRegistry_EnforcesM1PilotGateAndAllRegisteredRuntimeFilesExist [411 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H11_MultipleIndependentNetworks) [76 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H03_TwoReservoirsPipe) [8 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H09_EmptyFullOverflow) [29 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S5, expectedCount: 2500) [349 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S1, expectedCount: 25) [< 1 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S3, expectedCount: 500) [14 ms]
-  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.PumpCurveAndAffinityLaws_SatisfyQuadraticHeadScalingAndNonZeroShutoffElectricalPower [1 ms]
-  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.Solver_ConvergenceFailurePolicy_RollsBackStateAndHaltsNetworkSafely [65 ms]
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.AssetWearLimit_TransitionsToFaultedAndBlocksRestart [10 ms]
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.SnapshotRestore_PreservesStateAndContinuedDeterministicSequence [3 ms]
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.CoreAssembly_MustNotReferenceGodotOrDatabasePackages [1 ms]
+  Aprovado IndustrialEmpire.Core.Tests.SimulationCoreTests.SnapshotRestore_RejectsInvalidInvariants [1 ms]
+  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.Solver_HandlesBidirectionalReverseFlowWhenAllowedAndNonOverflowTankBoundary [40 ms]
+  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.TimeEngine_IsCompletelyIndependentOfRenderingFpsAndCameraLod [2 ms]
+  Aprovado IndustrialEmpire.Core.Tests.AutomationCoreTests.OnlineEditPromotion_PreservesPreviousWorkingProgramWhenDraftCompilationFails [479 ms]
+  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.PhysicalValidation_RejectsNonFiniteAndInvalidSpecs [2 ms]
+  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.DarcyWeisbachFriction_MatchesHagenPoiseuilleInLaminarAndIsMonotoneAcrossAllRegimes [1 ms]
+  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.PumpCurveAndAffinityLaws_SatisfyQuadraticHeadScalingAndNonZeroShutoffElectricalPower [< 1 ms]
+  Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.Solver_ConvergenceFailurePolicy_RollsBackStateAndHaltsNetworkSafely [11 ms]
   Aprovado IndustrialEmpire.Core.Tests.HydraulicCoreTests.UnitConversions_PreservesExactSiAndDifferentiatesHeadGaugeAndAbsolutePressure [< 1 ms]
-  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.EngineeringAssistant_SeparatesStaticTopologicalChecks_FromLiveSimulationDiagnostics [1 s]
-  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.Flowsheet2DMove_NeverMutates3DTransformOrTopologyRevision [69 ms]
-  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.ProjectCompiler_FeedsRealElevationWithoutDoubleCounting_AndRespectsPipeLengthAndDiameter [98 ms]
-  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.TransactionalEditor_UndoRedo_RestoresCascadeDeleteAndAutoReroute_AndRejectsInvalidParams [51 ms]
-  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.Catalog_LoadsAndValidatesAll26Items_WithFictionalDisclaimer [35 ms]
-  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.PortCompatibility_RejectsInvalidAndAcceptsValidWithAutoReducer [40 ms]
-[xUnit.net 00:00:02.94]   Finished:    IndustrialEmpire.Core.Tests
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H12_MultiFacilitySharedHeader) [107 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.LodProxyLibrary_MonotonicallyReducesTrianglesFromLod0ToLod3 [30 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.ApplicationIntegrationTests.ExperimentalJsonStore_RoundTripPreservesDigestAndRotatesBackup [683 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.CoupledLargeComplex_100And500Eq_ConvergesAndConservesMass [281 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M3EngineeringWorkspaceTests.AllFiveOpenEndedEngineeringChallenges_PassWithValidPlayerDesigns [1 s]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.Persistence_M2SaveLoadMatchesContinuousRunBitForBitAndLoadsLegacyM0Snapshots [396 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.Determinism_IdenticalSeedsAndCommandStreamsProduceBitIdenticalDigests(seed: 999999) [36 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.Determinism_IdenticalSeedsAndCommandStreamsProduceBitIdenticalDigests(seed: 101) [69 ms]
-  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.BomGenerator_CountsLogicalEquipmentsPipeMetersFittings_ZeroLodDuplication_ValidCsv [219 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.Determinism_IdenticalSeedsAndCommandStreamsProduceBitIdenticalDigests(seed: 20261127) [45 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.H08_RecirculationLoop_SplitsFlowBetweenReturnAndTakeoffConservatively [14 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.H06_ValveThrottleIsMonotoneAndFullShutoffHandlesDeadHeadAndPowerLossCleanly [27 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.H10_AndInvalidTopologyFixture_DiagnoseIsolatedIslandAndRejectBrokenTopologiesSafely [46 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.InstrumentsAndSustained2000TickRun_MaintainZeroDriftAndValidSignalQuality [190 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.TimeStepSensitivity_H02GravityTransferMatchesCloselyAcrossDt025_050_100 [15 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.H11_And_H12_RunMultipleNetworksSimultaneouslyAndPreserveFacilityCoupling [13 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.H03_H04_H05_H07_MatchIndependentColebrookWhiteReferenceWithinOnePercent [11 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M3EngineeringWorkspaceTests.ProjectPersistence_SeparatesEditableProjectFromRuntimeSnapshot_AndLoadsM0M2M3Compatibly [731 ms]
+  Aprovado IndustrialEmpire.Core.Tests.AutomationCoreTests.DiscretePid_ImplementsClampingAntiWindupDerivativeOnPvAndBumplessTransfer [17 ms]
+  Aprovado IndustrialEmpire.Core.Tests.AutomationCoreTests.LogicComparisonMathAndDivByZeroGuard_ExecuteDeterministically [6 ms]
+  Aprovado IndustrialEmpire.Core.Tests.AutomationCoreTests.Compiler_RejectsCombinationalCyclesTypeMismatchesConcurrentWritersAndCapacityOverflow [3 ms]
+  Aprovado IndustrialEmpire.Core.Tests.AutomationCoreTests.SignalRegistry_EnforcesTypingNonFiniteProtectionAndCommissioningForceCleanup [< 1 ms]
+[xUnit.net 00:00:01.75]   Finished:    IndustrialEmpire.Core.Tests
+  Aprovado IndustrialEmpire.Integration.Tests.ApplicationIntegrationTests.WorkspaceService_CommandValidationAndQueryConsistency [422 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M1AssetPipelineTests.ProceduralMeshKit_BothProfilesShareAllModularAssetsAndDioramaReducesTriangles [445 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H10_DisconnectedDiagnostics) [484 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.SimultaneousStateDriver_Updates2500EquipmentsDeterministicallyWithinBudget [487 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S2, expectedCount: 100) [2 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H08_RecirculationLoop) [15 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H04_PumpSystemCurve) [3 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H07_BranchedNetwork) [2 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S4, expectedCount: 1000) [17 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H02_TankToTankGravity) [3 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: PilotM1, expectedCount: 10) [< 1 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H01_TankMassBalance) [3 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H06_ValveThrottleShutoff) [3 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H05_ParallelPumps) [18 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H11_MultipleIndependentNetworks) [20 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H03_TwoReservoirsPipe) [4 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H09_EmptyFullOverflow) [6 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.AllTwelveValidationScenarios_ConvergeConserveMassAndHaveFiniteResults(scenarioId: H12_MultiFacilitySharedHeader) [6 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M1AssetPipelineTests.AssetRegistry_EnforcesM1PilotGateAndAllRegisteredRuntimeFilesExist [160 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S5, expectedCount: 2500) [97 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S1, expectedCount: 25) [< 1 ms]
+  Aprovado IndustrialEmpire.Core.Tests.AutomationCoreTests.TimersCountersMemoryAndEdges_WorkIndependentlyOfFps [1 ms]
+  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.EngineeringAssistant_SeparatesStaticTopologicalChecks_FromLiveSimulationDiagnostics [652 ms]
+  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.Flowsheet2DMove_NeverMutates3DTransformOrTopologyRevision [25 ms]
+  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.ProjectCompiler_FeedsRealElevationWithoutDoubleCounting_AndRespectsPipeLengthAndDiameter [40 ms]
+  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.TransactionalEditor_UndoRedo_RestoresCascadeDeleteAndAutoReroute_AndRejectsInvalidParams [31 ms]
+  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.Catalog_LoadsAndValidatesAll26Items_WithFictionalDisclaimer [17 ms]
+  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.PortCompatibility_RejectsInvalidAndAcceptsValidWithAutoReducer [9 ms]
+  Aprovado IndustrialEmpire.Core.Tests.EngineeringCoreTests.BomGenerator_CountsLogicalEquipmentsPipeMetersFittings_ZeroLodDuplication_ValidCsv [39 ms]
 
 Execução de Teste Bem-sucedida.
-Total de testes: 26
-     Aprovados: 26
-Tempo total: 9,0108 Segundos
-[xUnit.net 00:00:03.55]   Finished:    IndustrialEmpire.Integration.Tests
-  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.H09_EmptySourceAndFullDestinationOverflow_UsesEventSubSteppingWithZeroMassLeak [16 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M3EngineeringWorkspaceTests.ComplementaryM2PhysicsAudit_ValidatesPumpPowerEfficiencyAndEnergyIntegrationQuantitatively [16 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M3EngineeringWorkspaceTests.MultiFacilityProject_CompilesIndependentAndCoupledInstallationsCorrectly [30 ms]
-  Aprovado IndustrialEmpire.Integration.Tests.M3EngineeringWorkspaceTests.ShowcaseProject_CompilesSimulatesConservesMass_AndUpdatesFlowsheetLive [68 ms]
+Total de testes: 32
+     Aprovados: 32
+Tempo total: 4,8342 Segundos
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.ScenarioGenerator_ProducesExactIdentifiableCountsAndDeterministicDigest(scenario: S3, expectedCount: 500) [3 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.ApplicationIntegrationTests.ExperimentalJsonStore_RoundTripPreservesDigestAndRotatesBackup [193 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M11ScalabilityTests.LodProxyLibrary_MonotonicallyReducesTrianglesFromLod0ToLod3 [27 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.CoupledLargeComplex_100And500Eq_ConvergesAndConservesMass [86 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M3EngineeringWorkspaceTests.AllFiveOpenEndedEngineeringChallenges_PassWithValidPlayerDesigns [704 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M4AutomationControlTests.MultiFrequencyControllers_RemainDeterministicRegardlessOfPresentationFps [750 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.Persistence_M2SaveLoadMatchesContinuousRunBitForBitAndLoadsLegacyM0Snapshots [103 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.Determinism_IdenticalSeedsAndCommandStreamsProduceBitIdenticalDigests(seed: 999999) [6 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.Determinism_IdenticalSeedsAndCommandStreamsProduceBitIdenticalDigests(seed: 101) [8 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M4AutomationControlTests.AutomatedShowcase_CompilesExecutesSequencedTransfer_ConservesMass_AndCountsPlcInBomWithoutLodDuplication [34 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.Determinism_IdenticalSeedsAndCommandStreamsProduceBitIdenticalDigests(seed: 20261127) [6 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.H08_RecirculationLoop_SplitsFlowBetweenReturnAndTakeoffConservatively [2 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.H06_ValveThrottleIsMonotoneAndFullShutoffHandlesDeadHeadAndPowerLossCleanly [3 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.H10_AndInvalidTopologyFixture_DiagnoseIsolatedIslandAndRejectBrokenTopologiesSafely [7 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.InstrumentsAndSustained2000TickRun_MaintainZeroDriftAndValidSignalQuality [58 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.TimeStepSensitivity_H02GravityTransferMatchesCloselyAcrossDt025_050_100 [13 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.H11_And_H12_RunMultipleNetworksSimultaneouslyAndPreserveFacilityCoupling [3 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M3EngineeringWorkspaceTests.ProjectPersistence_SeparatesEditableProjectFromRuntimeSnapshot_AndLoadsM0M2M3Compatibly [177 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.H03_H04_H05_H07_MatchIndependentColebrookWhiteReferenceWithinOnePercent [6 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M3EngineeringWorkspaceTests.ComplementaryM2PhysicsAudit_ValidatesPumpPowerEfficiencyAndEnergyIntegrationQuantitatively [6 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M2HydraulicScenariosTests.H09_EmptySourceAndFullDestinationOverflow_UsesEventSubSteppingWithZeroMassLeak [3 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M3EngineeringWorkspaceTests.MultiFacilityProject_CompilesIndependentAndCoupledInstallationsCorrectly [7 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M3EngineeringWorkspaceTests.ShowcaseProject_CompilesSimulatesConservesMass_AndUpdatesFlowsheetLive [26 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M4AutomationControlTests.SaveLoadDuringActiveTimer_ProducesBitIdenticalContinuationAndPreservesM0M2M3M4Compatibility [236 ms]
+[xUnit.net 00:00:02.29]   Finished:    IndustrialEmpire.Integration.Tests
+  Aprovado IndustrialEmpire.Integration.Tests.M4AutomationControlTests.ControllerRunStopFaultPolicies_AndEquipmentDeletionDiagnostics_WorkDeterministically [16 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M4AutomationControlTests.TemplateRemapping_RejectsNonexistentEquipment_AndAppliesCleanlyToValidPlant [4 ms]
+  Aprovado IndustrialEmpire.Integration.Tests.M4AutomationControlTests.AllSevenAutomationChallenges_A01ThroughA07_PassWithRealPlcAndHydraulicPhysics [57 ms]
 
 Execução de Teste Bem-sucedida.
-Total de testes: 42
-     Aprovados: 42
-Tempo total: 9,4959 Segundos
+Total de testes: 48
+     Aprovados: 48
+Tempo total: 5,4322 Segundos
      1>Projeto de compilação pronto "C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\IndustrialEmpire.sln" (VSTest destino(s)).
 
 Compilação com êxito.
     0 Aviso(s)
     0 Erro(s)
 
-Tempo Decorrido 00:00:17.69
+Tempo Decorrido 00:00:07.81
 === [2/2] Validating Asset Registry Schema & Licensing Gate ===
 ASSET_REGISTRY VALIDATION PASS: schema=0.3.0-m2 m1_pilot_approved=True assets=83
 TEST_STATUS=PASS

@@ -137,3 +137,28 @@ Evidence-based engineering lessons derived strictly from real failures, proven r
 - **Verified Fix:** Corrected `EquipmentEntity` constructor arguments (`pe.FacilityId, pe.FacilityId, pe.DisplayName`) in `HybridWorldRenderer.cs` and set `AutowrapMode.Off` for all inline row labels in `WorkspaceUiController.cs`, verified visually on Pass 2 (`12/12` PNGs in `reports/visual_qa_m3/`).
 - **Automated Prevention:** Mandatory real-PNG Visual QA Pass 1 → Pass 2 inspection (`.agents/skills/engineering-workspace-qa/SKILL.md`).
 - **Reusable Rule:** Always use named arguments when instantiating domain entities with multiple adjacent `string` parameters, and disable `AutowrapMode` on inline `HBoxContainer` labels next to `ExpandFill` editors.
+
+---
+
+## OL-014 — M3 `500 eq` `1% low` Frame Spikes Caused by Per-Tick `O(N²)` Assistant Checks, Hidden-Tab UI Churn & Unamortized MultiMesh Rebuilds
+- **Date / Milestone:** 2026-11-27 / M4 (`0.5.0`, Section 22 Performance Audit)
+- **Symptom:** M3 `500 eq / 720p Medium` (`100` concurrent ISC networks on Intel Iris Xe) achieved `31.43–32.66 FPS` average, but suffered `1% low = 9.90–10.44 FPS` (`P95 = 73.91 ms`, `P99 = 91.73 ms`).
+- **Proven Root Cause (Per-Phase Profiling):** `reports/benchmarks_m4/m3_baseline_500eq_profile.json` proved physics was only `10.94 ms/tick`, whereas:
+  1. `EngineeringAssistant.Analyze` burned **`42.36 ms` avg (`65.73 ms` max)** running `O(N²)` `CheckEquipmentOverlap` (`250,000` checks) on every live tick even during static Test Mode;
+  2. `WorkspaceUiController.UpdateDerivedViews` burned **`13.92 ms` avg (`20.58 ms` max)** calling `QueueFree()` + recreating `24` Assistant buttons, rebuilding BOM text, and re-styling buttons even while those tabs were hidden;
+  3. `HybridWorldRenderer.EvaluateAndApplyLods` spiked to **`44.47 ms`** rebuilding all dirty `MultiMesh` sectors in one frame;
+  4. `SyncCompiledProjectHydraulicsToVisuals` allocated new 500-entry `Dictionary` maps every tick (`52.97 MB` / 18 s).
+- **Verified Fix (`ADR-007`):** Skipped `O(N²)` spatial overlap checks and hidden-tab BOM/PFD/Assistant derivations during live ticks, cached UI state/diagnostic signatures, reused pre-allocated sync dictionaries, and amortized dirty `MultiMesh` sector rebuilds to `<= 2` per LOD pass (`+1` smooth drain on idle frames).
+- **Measured Result:** `1% low` jumped from **`9.90 FPS` -> `22.02 FPS`** (`+122%`), `P95` dropped from **`73.91 ms` -> `29.215 ms`** (`-60.5%`), UI/Assistant tick overhead fell from `56.28 ms` -> `0.726 ms`, and automated `510 eq + 10 PLCs` achieved **`26.97 FPS` 1% low** with exact `1.56E-14 m³` mass conservation.
+- **Reusable Rule:** Never run static geometric `O(N²)` checks, rebuild hidden UI tabs, allocate per-tick 500-entry dictionaries, or flush unbounded dirty `MultiMesh` sectors synchronously inside live simulation ticks.
+
+---
+
+## OL-015 — `System.Text.Json` Struct Fields Silently Dropped in Snapshots & `ProjectId` Coupling in Canonical Digests
+- **Date / Milestone:** 2026-11-27 / M4 (`0.5.0`)
+- **Symptom:** Mid-timer M4 snapshot save/load test failed bit-identical continuation, and duplicating a project changed `ComputeCanonicalDigest()`.
+- **Root Cause:**
+  1. `BlockRuntimeState` was declared with public fields (`public double ElapsedSeconds;`) instead of `{ get; set; }` properties; `System.Text.Json` ignores public fields by default, serializing `{}` and resetting active TON timers to `0.0 s` on load.
+  2. `IndustrialProject.Duplicate` generates a new random `ProjectId`, which `ProjectToHydraulicCompiler` passes as `ScenarioId` into `HydraulicSimulationEngine.ComputeCanonicalDigest()`.
+- **Verified Fix:** Converted `BlockRuntimeState` fields to auto-properties (`{ get; set; }`) in `AutomationExecutionEngine.cs` and verified bit-identical mid-timer continuation across JSON save/load plus FPS-independence (10 FPS vs 100 FPS fixed-step accumulator) in `M4AutomationControlTests.cs` (`80/80` xUnit tests PASS).
+- **Reusable Rule:** Every snapshot DTO or embedded `struct` persisted via `System.Text.Json` MUST use `{ get; set; }` properties (never bare public fields) and MUST be verified by a mid-timer save/load bit-identical continuation test.

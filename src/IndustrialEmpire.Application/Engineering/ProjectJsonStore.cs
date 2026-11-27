@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialEmpire.Application.Hydraulics;
 using IndustrialEmpire.Core;
+using IndustrialEmpire.Core.Automation;
 using IndustrialEmpire.Core.Engineering;
 using IndustrialEmpire.Core.Hydraulics;
 
@@ -12,7 +13,9 @@ public enum DetectedSaveArtifactKind
 {
     LegacyM0SimulationSnapshot = 0,
     M2HydraulicExecutionSnapshot = 1,
-    M3EditableEngineeringProject = 2
+    M3EditableEngineeringProject = 2,
+    M4EditableAutomationProject = 3,
+    M4AutomationExecutionSnapshot = 4
 }
 
 public sealed record UnifiedCompatibleEnvelope(
@@ -20,12 +23,14 @@ public sealed record UnifiedCompatibleEnvelope(
     string DetectedSchemaVersion,
     SimulationSnapshot? LegacyM0Snapshot = null,
     HydraulicEngineSnapshot? M2HydraulicSnapshot = null,
-    IndustrialProject? M3Project = null);
+    IndustrialProject? M3Project = null,
+    AutomationEngineSnapshot? M4AutomationSnapshot = null);
 
 /// <summary>
-/// Versioned JSON persistence for editable M3 IndustrialProjects (*.ieproj.json, schema 0.4.0-m3-project).
-/// Explicitly separated from runtime physics execution snapshots (*.iesim.json, schema 0.2.0-m2-experimental).
-/// Uses atomic temp-file writes with .bak rotation and verifies compatibility with M0/M2/M3 files.
+/// Versioned JSON persistence for editable M3/M4 IndustrialProjects (*.ieproj.json, schema 0.4.0-m3-project / 0.5.0-m4-project)
+/// and M4 co-simulation execution snapshots (*.ieauto.json, schema 0.5.0-m4-automation-snapshot).
+/// Strictly separates editable engineering projects from runtime execution snapshots with atomic writes & .bak rotation.
+/// Verifies backward compatibility across M0, M2, M3, and M4 schemas.
 /// </summary>
 public sealed class ProjectJsonStore
 {
@@ -36,7 +41,27 @@ public sealed class ProjectJsonStore
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public string FormatIdentifier => "json-m3-project";
+    public string FormatIdentifier => "json-m4-project";
+
+    private sealed record FbdBlockDto(
+        string BlockId,
+        FbdBlockKind Kind,
+        string Label,
+        string Comment,
+        Vec2D Position2D,
+        FbdBlockParameters Parameters);
+
+    private sealed record FbdProgramDto(
+        string ProgramId,
+        string Name,
+        string Description,
+        string SchemaVersion,
+        int ProgramVersion,
+        string? BoundControllerId,
+        string? TemplateOriginId,
+        int NextCounter,
+        List<FbdBlockDto> Blocks,
+        List<FbdWire> Wires);
 
     private sealed record ProjectFileDto(
         string SchemaVersion,
@@ -49,7 +74,9 @@ public sealed class ProjectJsonStore
         int NextEntityCounter,
         List<FacilityUnit> Facilities,
         List<ProjectEquipmentDto> Equipments,
-        List<ProjectConnectionDto> Connections);
+        List<ProjectConnectionDto> Connections,
+        List<FbdProgramDto>? Programs = null,
+        List<ControllerProjectConfig>? ControllerConfigs = null);
 
     private sealed record ProjectEquipmentDto(
         string Id,
@@ -85,8 +112,17 @@ public sealed class ProjectJsonStore
             throw new ArgumentException("Target path cannot be empty.", nameof(targetPath));
         ArgumentNullException.ThrowIfNull(project);
 
+        bool hasAutomation = project.Programs.Count > 0 || project.ControllerConfigs.Count > 0;
+        string schema = hasAutomation ? IndustrialProject.M4SchemaVersion : project.SchemaVersion;
+
+        List<FbdProgramDto> progDtos = project.Programs.Select(p => new FbdProgramDto(
+            p.ProgramId, p.Name, p.Description, p.SchemaVersion, p.ProgramVersion,
+            p.BoundControllerId, p.TemplateOriginId, p.NextCounter,
+            p.Blocks.Select(b => new FbdBlockDto(b.BlockId, b.Kind, b.Label, b.Comment, b.Position2D, b.Parameters)).ToList(),
+            p.Wires.Select(w => w with { }).ToList())).ToList();
+
         ProjectFileDto dto = new(
-            project.SchemaVersion,
+            schema,
             project.ProjectId.Value,
             project.Name,
             project.Description,
@@ -102,26 +138,11 @@ public sealed class ProjectJsonStore
                 c.ConnectionId, c.FromEquipmentId.Value, c.FromPortId, c.ToEquipmentId.Value, c.ToPortId,
                 c.NetworkType, c.PipeCatalogId, c.NominalDiameterMm, c.InnerDiameterM, c.RoughnessM,
                 new List<Vec3D>(c.RouteWaypoints), c.CalculatedLengthM, c.ElbowCount, c.ReducerCount,
-                c.CalculatedMinorLossK, c.IsManualRoute, c.PipeRackElevationOffsetM)).ToList());
+                c.CalculatedMinorLossK, c.IsManualRoute, c.PipeRackElevationOffsetM)).ToList(),
+            progDtos.Count > 0 ? progDtos : null,
+            project.ControllerConfigs.Count > 0 ? project.ControllerConfigs.Values.ToList() : null);
 
-        string fullPath = Path.GetFullPath(targetPath);
-        string? dir = Path.GetDirectoryName(fullPath);
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-
-        string tempPath = $"{fullPath}.{Guid.NewGuid():N}.tmp";
-        string backupPath = $"{fullPath}.bak";
-        string json = JsonSerializer.Serialize(dto, JsonOptions);
-
-        File.WriteAllText(tempPath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-
-        if (File.Exists(fullPath))
-        {
-            File.Replace(tempPath, fullPath, backupPath, ignoreMetadataErrors: true);
-        }
-        else
-        {
-            File.Move(tempPath, fullPath);
-        }
+        WriteAtomicJson(targetPath, dto);
     }
 
     public IndustrialProject LoadProject(string sourcePath, IndustrialCatalog catalog)
@@ -142,10 +163,11 @@ public sealed class ProjectJsonStore
             throw new InvalidDataException($"Project file '{sourceLabel}' is invalid or missing schemaVersion.");
         }
 
-        if (!string.Equals(dto.SchemaVersion, IndustrialProject.CurrentSchemaVersion, StringComparison.Ordinal))
+        if (!string.Equals(dto.SchemaVersion, IndustrialProject.CurrentSchemaVersion, StringComparison.Ordinal)
+            && !string.Equals(dto.SchemaVersion, IndustrialProject.M4SchemaVersion, StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
-                $"Unsupported project schemaVersion '{dto.SchemaVersion}'; expected '{IndustrialProject.CurrentSchemaVersion}'.");
+                $"Unsupported project schemaVersion '{dto.SchemaVersion}'; expected '{IndustrialProject.CurrentSchemaVersion}' or '{IndustrialProject.M4SchemaVersion}'.");
         }
 
         IndustrialProject proj = new(
@@ -159,7 +181,6 @@ public sealed class ProjectJsonStore
 
         TransactionalProjectEditor loader = new(proj, catalog);
 
-        // Restore facilities directly via AddFacility if missing
         List<FacilityUnit> facs = dto.Facilities ?? [];
         if (facs.Count == 0)
         {
@@ -167,11 +188,7 @@ public sealed class ProjectJsonStore
         }
         else
         {
-            foreach (FacilityUnit f in facs)
-            {
-                // Keep exact saved FacilityId via direct internal reconstruction helper
-                RestoreFacility(proj, f);
-            }
+            foreach (FacilityUnit f in facs) proj.RestoreFacilityOnLoad(f);
         }
 
         foreach (ProjectEquipmentDto eqDto in dto.Equipments ?? [])
@@ -181,16 +198,9 @@ public sealed class ProjectJsonStore
                 throw new InvalidDataException($"Project '{sourceLabel}' references unknown catalog item '{eqDto.CatalogId}'.");
             }
 
-            ProjectEquipment eq = new(
-                new StableId(eqDto.Id),
-                eqDto.CatalogId,
-                eqDto.FacilityId,
-                eqDto.DisplayName,
-                eqDto.Transform,
-                eqDto.Parameters,
-                eqDto.FlowsheetPosition2D);
-
-            RestoreEquipment(proj, eq);
+            proj.RestoreEquipmentOnLoad(new ProjectEquipment(
+                new StableId(eqDto.Id), eqDto.CatalogId, eqDto.FacilityId, eqDto.DisplayName,
+                eqDto.Transform, eqDto.Parameters, eqDto.FlowsheetPosition2D));
         }
 
         foreach (ProjectConnectionDto cDto in dto.Connections ?? [])
@@ -200,35 +210,96 @@ public sealed class ProjectJsonStore
                 throw new InvalidDataException($"Project '{sourceLabel}' connection '{cDto.ConnectionId}' references missing equipment.");
             }
 
-            ProjectConnection conn = new(
-                cDto.ConnectionId,
-                new StableId(cDto.FromEquipmentId),
-                cDto.FromPortId,
-                new StableId(cDto.ToEquipmentId),
-                cDto.ToPortId,
-                cDto.NetworkType,
-                cDto.PipeCatalogId,
-                cDto.NominalDiameterMm,
-                cDto.InnerDiameterM,
-                cDto.RoughnessM,
-                cDto.RouteWaypoints ?? [],
-                cDto.CalculatedLengthM,
-                cDto.ElbowCount,
-                cDto.ReducerCount,
-                cDto.CalculatedMinorLossK,
-                cDto.IsManualRoute,
-                cDto.PipeRackElevationOffsetM);
+            proj.RestoreConnectionOnLoad(new ProjectConnection(
+                cDto.ConnectionId, new StableId(cDto.FromEquipmentId), cDto.FromPortId,
+                new StableId(cDto.ToEquipmentId), cDto.ToPortId, cDto.NetworkType,
+                cDto.PipeCatalogId, cDto.NominalDiameterMm, cDto.InnerDiameterM, cDto.RoughnessM,
+                cDto.RouteWaypoints ?? [], cDto.CalculatedLengthM, cDto.ElbowCount, cDto.ReducerCount,
+                cDto.CalculatedMinorLossK, cDto.IsManualRoute, cDto.PipeRackElevationOffsetM));
+        }
 
-            RestoreConnection(proj, conn);
+        if (dto.Programs is not null)
+        {
+            foreach (FbdProgramDto pDto in dto.Programs)
+            {
+                FbdProgramDefinition p = new(
+                    pDto.ProgramId, pDto.Name, pDto.Description ?? "",
+                    pDto.BoundControllerId, pDto.TemplateOriginId, pDto.SchemaVersion ?? FbdProgramDefinition.CurrentSchemaVersion)
+                {
+                    ProgramVersion = pDto.ProgramVersion,
+                    NextCounter = Math.Max(1, pDto.NextCounter)
+                };
+                foreach (FbdBlockDto b in pDto.Blocks ?? [])
+                    p.Blocks.Add(new FbdBlockNode(b.BlockId, b.Kind, b.Label, b.Position2D, b.Parameters, b.Comment));
+                foreach (FbdWire w in pDto.Wires ?? [])
+                    p.Wires.Add(w with { });
+                proj.AddOrReplaceProgram(p);
+            }
+        }
+
+        if (dto.ControllerConfigs is not null)
+        {
+            foreach (ControllerProjectConfig cfg in dto.ControllerConfigs)
+            {
+                proj.SetControllerConfig(cfg);
+            }
         }
 
         proj.SetNextEntityCounterForLoad(Math.Max(dto.NextEntityCounter, proj.Equipments.Count + proj.Connections.Count + 1));
         return proj;
     }
 
+    public void SaveAutomationSnapshot(string targetPath, AutomationEngineSnapshot snapshot)
+    {
+        if (string.IsNullOrWhiteSpace(targetPath)) throw new ArgumentException("Target path required.", nameof(targetPath));
+        ArgumentNullException.ThrowIfNull(snapshot);
+        WriteAtomicJson(targetPath, snapshot);
+    }
+
+    public AutomationEngineSnapshot LoadAutomationSnapshot(string sourcePath)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath)) throw new ArgumentException("Source path required.", nameof(sourcePath));
+        string json = File.ReadAllText(sourcePath, Encoding.UTF8);
+        AutomationEngineSnapshot? snap = JsonSerializer.Deserialize<AutomationEngineSnapshot>(json, JsonOptions);
+        if (snap is null || !string.Equals(snap.SchemaVersion, AutomationExecutionEngine.CurrentSchemaVersion, StringComparison.Ordinal))
+        {
+            throw new InvalidDataException($"Invalid or incompatible M4 automation snapshot schema in '{sourcePath}'.");
+        }
+        return snap;
+    }
+
+    public void SaveFbdProgram(string targetPath, FbdProgramDefinition program)
+    {
+        FbdProgramDto dto = new(
+            program.ProgramId, program.Name, program.Description, program.SchemaVersion, program.ProgramVersion,
+            program.BoundControllerId, program.TemplateOriginId, program.NextCounter,
+            program.Blocks.Select(b => new FbdBlockDto(b.BlockId, b.Kind, b.Label, b.Comment, b.Position2D, b.Parameters)).ToList(),
+            program.Wires.Select(w => w with { }).ToList());
+        WriteAtomicJson(targetPath, dto);
+    }
+
+    public FbdProgramDefinition LoadFbdProgram(string sourcePath)
+    {
+        string json = File.ReadAllText(sourcePath, Encoding.UTF8);
+        FbdProgramDto? pDto = JsonSerializer.Deserialize<FbdProgramDto>(json, JsonOptions);
+        if (pDto is null || string.IsNullOrWhiteSpace(pDto.ProgramId))
+            throw new InvalidDataException($"Invalid FBD program file '{sourcePath}'.");
+        FbdProgramDefinition p = new(
+            pDto.ProgramId, pDto.Name, pDto.Description ?? "", pDto.BoundControllerId, pDto.TemplateOriginId, pDto.SchemaVersion ?? FbdProgramDefinition.CurrentSchemaVersion)
+        {
+            ProgramVersion = pDto.ProgramVersion,
+            NextCounter = Math.Max(1, pDto.NextCounter)
+        };
+        foreach (FbdBlockDto b in pDto.Blocks ?? [])
+            p.Blocks.Add(new FbdBlockNode(b.BlockId, b.Kind, b.Label, b.Position2D, b.Parameters, b.Comment));
+        foreach (FbdWire w in pDto.Wires ?? [])
+            p.Wires.Add(w with { });
+        return p;
+    }
+
     /// <summary>
-    /// Unified compatibility loader handling M0 (0.1.0), M2 execution snapshots (0.2.0),
-    /// and M3 editable projects (0.4.0) without conflating editable projects with runtime snapshots.
+    /// Unified compatibility loader handling M0 (0.1.0), M2 (0.2.0), M3 (0.4.0), M4 editable projects (0.5.0),
+    /// and M4 execution snapshots (0.5.0-m4-automation-snapshot).
     /// </summary>
     public UnifiedCompatibleEnvelope LoadAnyCompatible(string sourcePath, IndustrialCatalog catalog)
     {
@@ -245,8 +316,15 @@ public sealed class ProjectJsonStore
         string schema = schemaEl.GetString() ?? "";
         if (string.Equals(schema, IndustrialProject.CurrentSchemaVersion, StringComparison.Ordinal))
         {
-            IndustrialProject proj = DeserializeProject(json, catalog, sourcePath);
-            return new UnifiedCompatibleEnvelope(DetectedSaveArtifactKind.M3EditableEngineeringProject, schema, M3Project: proj);
+            return new UnifiedCompatibleEnvelope(DetectedSaveArtifactKind.M3EditableEngineeringProject, schema, M3Project: DeserializeProject(json, catalog, sourcePath));
+        }
+        if (string.Equals(schema, IndustrialProject.M4SchemaVersion, StringComparison.Ordinal))
+        {
+            return new UnifiedCompatibleEnvelope(DetectedSaveArtifactKind.M4EditableAutomationProject, schema, M3Project: DeserializeProject(json, catalog, sourcePath));
+        }
+        if (string.Equals(schema, AutomationExecutionEngine.CurrentSchemaVersion, StringComparison.Ordinal))
+        {
+            return new UnifiedCompatibleEnvelope(DetectedSaveArtifactKind.M4AutomationExecutionSnapshot, schema, M4AutomationSnapshot: LoadAutomationSnapshot(sourcePath));
         }
 
         HydraulicJsonStateStore legacyAndM2Store = new();
@@ -259,7 +337,18 @@ public sealed class ProjectJsonStore
         return new UnifiedCompatibleEnvelope(DetectedSaveArtifactKind.M2HydraulicExecutionSnapshot, env.DetectedSchemaVersion, M2HydraulicSnapshot: env.HydraulicM2Snapshot);
     }
 
-    private static void RestoreFacility(IndustrialProject proj, FacilityUnit f) => proj.RestoreFacilityOnLoad(f);
-    private static void RestoreEquipment(IndustrialProject proj, ProjectEquipment eq) => proj.RestoreEquipmentOnLoad(eq);
-    private static void RestoreConnection(IndustrialProject proj, ProjectConnection conn) => proj.RestoreConnectionOnLoad(conn);
+    private static void WriteAtomicJson<T>(string targetPath, T payload)
+    {
+        string fullPath = Path.GetFullPath(targetPath);
+        string? dir = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+        string tempPath = $"{fullPath}.{Guid.NewGuid():N}.tmp";
+        string backupPath = $"{fullPath}.bak";
+        string json = JsonSerializer.Serialize(payload, JsonOptions);
+
+        File.WriteAllText(tempPath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        if (File.Exists(fullPath)) File.Replace(tempPath, fullPath, backupPath, ignoreMetadataErrors: true);
+        else File.Move(tempPath, fullPath);
+    }
 }

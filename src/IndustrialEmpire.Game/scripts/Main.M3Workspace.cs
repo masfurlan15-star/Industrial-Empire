@@ -56,6 +56,25 @@ public partial class Main
     private bool _benchM3Mode;
     private int _benchM3Equipments = 25;
 
+    // Detailed per-phase frame-time profiling accumulators (Section 22 M3 Performance Audit)
+    private double _profFrameSolverMs;
+    private double _profFrameVisualSyncMs;
+    private double _profFrameBomMs;
+    private double _profFramePfdMs;
+    private double _profFrameAssistantMs;
+    private double _profFrameUiMs;
+    private double _profFrameLodMs;
+    private int _profGc0Start, _profGc1Start, _profGc2Start;
+    private long _profAllocStartBytes;
+    private readonly List<double> _profSolverSamples = new();
+    private readonly List<double> _profVisualSyncSamples = new();
+    private readonly List<double> _profBomSamples = new();
+    private readonly List<double> _profPfdSamples = new();
+    private readonly List<double> _profAssistantSamples = new();
+    private readonly List<double> _profUiSamples = new();
+    private readonly List<double> _profLodSamples = new();
+    private readonly List<(double FrameMs, double SolverMs, double SyncMs, double BomMs, double PfdMs, double AssistMs, double UiMs, double LodMs, int Gc0)> _profWorstFrames = new();
+
     private bool IsM3WorkspaceActive => _workspaceMode is WorkspaceMode.M3Build or WorkspaceMode.M3Test;
 
     private void InitializeM3Workspace()
@@ -200,6 +219,8 @@ public partial class Main
         {
             _physicsMode = false;
             _m3Compiled = null;
+            _m4Compiled = null;
+            _m4Engine = null;
             _m3LatestHydResults = new Dictionary<string, HydraulicStepResult>();
             _ui.SetUiVisible(false);
             _workspaceUi.SetUiVisible(true);
@@ -215,17 +236,12 @@ public partial class Main
             _ui.SetUiVisible(false);
             _workspaceUi.SetUiVisible(true);
 
-            Stopwatch sw = Stopwatch.StartNew();
-            _m3Compiled = ProjectToHydraulicCompiler.Compile(_m3Project, _m3Catalog, seed: 20261127UL, tickDtSeconds: 0.5);
-            sw.Stop();
-            _m3CompileMs = sw.Elapsed.TotalMilliseconds;
-
-            if (!_m3Compiled.Succeeded || _m3Compiled.Engine is null)
+            if (!TryCompileM4OrM3TestMode() || _m3Compiled?.Engine is null)
             {
                 _workspaceMode = WorkspaceMode.M3Build;
-                string err = _m3Compiled.Errors.FirstOrDefault() ?? "Erro de compilação hidráulica.";
+                string err = _m3Compiled?.Errors.FirstOrDefault() ?? "Erro de compilação hidráulica.";
                 _workspaceUi.SelectRightTab(3); // Open Assistant tab automatically!
-                RefreshM3UiAndDerivedViews();
+                RefreshM3UiAndDerivedViews(isLiveTick: false);
                 _workspaceUi.SetStatusMessage($"Teste ISC bloqueado: {err}");
                 return;
             }
@@ -234,8 +250,9 @@ public partial class Main
             _hybridRenderer.SetPhysicsVisualMode(true);
             _hybridRenderer.SetDataOverlayMode(_dataOverlay);
             RebuildM3Scene(resetCamera: false);
-            ExecuteM3PhysicsTickAndSync();
-            _workspaceUi.SetStatusMessage($"Modo de Teste ISC ativo (compilado em {_m3CompileMs:F1} ms • {_m3Compiled.Engine.Networks.Count} rede(s)).");
+            ExecuteM4OrM3SingleTickAndSync(updateFullDerivedUi: true);
+            string plcInfo = _m4Engine is not null ? $" • {_m4Engine.Controllers.Count} CLP(s) M4" : "";
+            _workspaceUi.SetStatusMessage($"Modo de Teste ISC ativo (compilado em {_m3CompileMs:F1} ms • {_m3Compiled.Engine.Networks.Count} rede(s){plcInfo}).");
         }
         else if (target == WorkspaceMode.M2Scenarios)
         {
@@ -301,23 +318,82 @@ public partial class Main
 
     private void ExecuteM3PhysicsTickAndSync()
     {
-        if (_m3Compiled?.Engine is null) return;
-        Stopwatch sw = Stopwatch.StartNew();
-        _m3LatestHydResults = _m3Compiled.Engine.StepOneTick();
-        sw.Stop();
-        _lastPhysicsTickMs = sw.Elapsed.TotalMilliseconds;
-        _lastStateDriverMs = _lastPhysicsTickMs;
-        _lastVisualSyncMs = _hybridRenderer.SyncCompiledProjectHydraulicsToVisuals(_m3Project, _m3Compiled, _m3LatestHydResults);
-        RefreshM3UiAndDerivedViews();
+        ExecuteM4OrM3SingleTickAndSync(updateFullDerivedUi: false);
     }
 
-    private void RefreshM3UiAndDerivedViews()
+    private void RefreshM3UiAndDerivedViews(bool isLiveTick = false)
     {
-        SyncM3UiHeader();
-        ProjectBomReport bom = BomGenerator.Generate(_m3Project, _m3Catalog);
-        ProcessFlowsheetGraph pfd = ProcessFlowsheetDeriver.Derive(_m3Project, _m3Catalog, _m3Compiled, _m3LatestHydResults);
-        EngineeringAssistantReport assist = EngineeringAssistant.Analyze(_m3Project, _m3Catalog, _m3Compiled, _m3LatestHydResults);
-        _workspaceUi.UpdateDerivedViews(_m3Project, _m3Catalog, bom, pfd, assist, _m3SelectedEquipId, _m3Compiled, _m3LatestHydResults, _lastPhysicsTickMs);
+        int activeRightTab = _workspaceUi.ActiveRightTab;
+
+        Stopwatch sw = Stopwatch.StartNew();
+        if (!isLiveTick)
+        {
+            SyncM3UiHeader();
+        }
+        double hdrMs = sw.Elapsed.TotalMilliseconds;
+
+        // Frame-stability optimization (Section 22): during live simulation ticks, skip BOM (topology unchanged),
+        // skip hidden Flowsheet/Assistant tabs, and skip O(N²) spatial overlap checks!
+        double bomMs = 0.0;
+        ProjectBomReport? bom = null;
+        if (!isLiveTick || activeRightTab == 2)
+        {
+            if (!isLiveTick)
+            {
+                sw.Restart();
+                bom = BomGenerator.Generate(_m3Project, _m3Catalog);
+                sw.Stop();
+                bomMs = sw.Elapsed.TotalMilliseconds;
+            }
+        }
+
+        double pfdMs = 0.0;
+        ProcessFlowsheetGraph? pfd = null;
+        if (!isLiveTick || activeRightTab == 1)
+        {
+            sw.Restart();
+            pfd = ProcessFlowsheetDeriver.Derive(_m3Project, _m3Catalog, _m3Compiled, _m3LatestHydResults);
+            sw.Stop();
+            pfdMs = sw.Elapsed.TotalMilliseconds;
+        }
+
+        double assistMs = 0.0;
+        EngineeringAssistantReport? assist = null;
+        if (!isLiveTick || activeRightTab == 3)
+        {
+            sw.Restart();
+            assist = EngineeringAssistant.Analyze(
+                _m3Project, _m3Catalog, _m3Compiled, _m3LatestHydResults,
+                skipSpatialOverlapCheck: isLiveTick || _workspaceMode == WorkspaceMode.M3Test);
+            sw.Stop();
+            assistMs = sw.Elapsed.TotalMilliseconds;
+        }
+
+        sw.Restart();
+        if (isLiveTick && activeRightTab == 0)
+        {
+            _workspaceUi.UpdateLiveInspectorOnly(_m3Compiled, _m3LatestHydResults, _lastPhysicsTickMs);
+        }
+        else
+        {
+            _workspaceUi.UpdateDerivedViews(
+                _m3Project, _m3Catalog, bom, pfd, assist, _m3SelectedEquipId,
+                _m3Compiled, _m3LatestHydResults, _lastPhysicsTickMs, forceAllTabs: !isLiveTick);
+        }
+        sw.Stop();
+        double uiMs = hdrMs + sw.Elapsed.TotalMilliseconds;
+
+        _profFrameBomMs += bomMs;
+        _profFramePfdMs += pfdMs;
+        _profFrameAssistantMs += assistMs;
+        _profFrameUiMs += uiMs;
+        if (_benchMode && _benchWarmupDone)
+        {
+            _profBomSamples.Add(bomMs);
+            _profPfdSamples.Add(pfdMs);
+            _profAssistantSamples.Add(assistMs);
+            _profUiSamples.Add(uiMs);
+        }
     }
 
     private void SyncM3UiHeader()
@@ -763,6 +839,11 @@ public partial class Main
     {
         if (_workspaceMode == WorkspaceMode.M3Test && _m3Compiled?.Engine is not null)
         {
+            if (ProcessM4CoSimulationFrame(delta))
+            {
+                return;
+            }
+
             Stopwatch sw = Stopwatch.StartNew();
             IReadOnlyList<IReadOnlyDictionary<string, HydraulicStepResult>> runs = _m3Compiled.Engine.AdvanceFrame(delta);
             sw.Stop();
@@ -772,12 +853,16 @@ public partial class Main
                 _lastPhysicsTickMs = sw.Elapsed.TotalMilliseconds / runs.Count;
                 _lastStateDriverMs = _lastPhysicsTickMs;
                 _lastVisualSyncMs = _hybridRenderer.SyncCompiledProjectHydraulicsToVisuals(_m3Project, _m3Compiled, _m3LatestHydResults);
+                _profFrameSolverMs += sw.Elapsed.TotalMilliseconds;
+                _profFrameVisualSyncMs += _lastVisualSyncMs;
                 if (_benchMode && _benchWarmupDone)
                 {
                     _benchStateDriverSamplesMs.Add(_lastPhysicsTickMs);
                     _benchVisualSyncSamplesMs.Add(_lastVisualSyncMs);
+                    _profSolverSamples.Add(sw.Elapsed.TotalMilliseconds);
+                    _profVisualSyncSamples.Add(_lastVisualSyncMs);
                 }
-                RefreshM3UiAndDerivedViews();
+                RefreshM3UiAndDerivedViews(isLiveTick: true);
             }
         }
     }

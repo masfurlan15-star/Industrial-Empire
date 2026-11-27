@@ -4,25 +4,30 @@
   IndustrialEmpire.Core -> C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Core\bin\Release\net8.0\IndustrialEmpire.Core.dll
   IndustrialEmpire.Application -> C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Application\bin\Release\net8.0\IndustrialEmpire.Application.dll
   IndustrialEmpire.Core.Tests -> C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\tests\unit\IndustrialEmpire.Core.Tests\bin\Release\net8.0\IndustrialEmpire.Core.Tests.dll
-  IndustrialEmpire.SimulationLab -> C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\tools\simulation_lab\IndustrialEmpire.SimulationLab\bin\Release\net8.0\IndustrialEmpire.SimulationLab.dll
   IndustrialEmpire.Integration.Tests -> C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\tests\integration\IndustrialEmpire.Integration.Tests\bin\Release\net8.0\IndustrialEmpire.Integration.Tests.dll
+  IndustrialEmpire.SimulationLab -> C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\tools\simulation_lab\IndustrialEmpire.SimulationLab\bin\Release\net8.0\IndustrialEmpire.SimulationLab.dll
 
 Compilação com êxito.
     0 Aviso(s)
     0 Erro(s)
 
-Tempo Decorrido 00:00:14.99
+Tempo Decorrido 00:00:14.71
 === [2/2] Building Godot 4 .NET Game Project ===
   Determinando os projetos a serem restaurados...
-  C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Game\IndustrialEmpire.Game.csproj restaurado (em 3,49 seg).
+  C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Game\IndustrialEmpire.Game.csproj restaurado (em 7,01 seg).
   2 de 3 projetos estão atualizados para restauração.
   IndustrialEmpire.Core -> C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Core\bin\Release\net8.0\IndustrialEmpire.Core.dll
   IndustrialEmpire.Application -> C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Application\bin\Release\net8.0\IndustrialEmpire.Application.dll
+C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Game\scripts\WorkspaceUiController.cs(42,26): warning CS0067: O evento "WorkspaceUiController.LoadShowcaseProjectRequested" nunca é usado [C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Game\IndustrialEmpire.Game.csproj]
+C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Game\scripts\AutomationWorkspacePanel.cs(36,42): warning CS0067: O evento "AutomationWorkspacePanel.ControllerScanHzRequested" nunca é usado [C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Game\IndustrialEmpire.Game.csproj]
   IndustrialEmpire.Game -> C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Game\.godot\mono\temp\bin\Release\IndustrialEmpire.Game.dll
 
 Compilação com êxito.
-    0 Aviso(s)
+
+C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Game\scripts\WorkspaceUiController.cs(42,26): warning CS0067: O evento "WorkspaceUiController.LoadShowcaseProjectRequested" nunca é usado [C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Game\IndustrialEmpire.Game.csproj]
+C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Game\scripts\AutomationWorkspacePanel.cs(36,42): warning CS0067: O evento "AutomationWorkspacePanel.ControllerScanHzRequested" nunca é usado [C:\Users\finan\Desktop\Vibe Code PROJETOS\Industrial Empire\src\IndustrialEmpire.Game\IndustrialEmpire.Game.csproj]
+    2 Aviso(s)
     0 Erro(s)
 
-Tempo Decorrido 00:00:27.92
+Tempo Decorrido 00:00:16.38
 BUILD_STATUS=PASS

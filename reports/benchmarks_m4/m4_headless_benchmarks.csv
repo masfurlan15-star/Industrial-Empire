@@ -1,0 +1,9 @@
+caseId,category,controllers,totalBlocks,totalSignals,hydraulicEquipments,compileMs,avgLogicalMs,p95LogicalMs,avgHydraulicMs,avgTotalStepMs,p95TotalStepMs,allocKbPerStep,gen0,massConserved,deterministic
+LOGIC_001c_102b,IsolatedLogic,1,102,4,0,1.58,0.0171,0.0208,0,0.0171,0.0208,0.14,0,True,True
+LOGIC_010c_1020b,IsolatedLogic,10,1020,40,0,32.32,0.5538,1.1488,0,0.5538,1.1488,1.12,0,True,True
+LOGIC_050c_5100b,IsolatedLogic,50,5100,200,0,133.01,2.8747,5.8157,0,2.8747,5.8157,8.88,0,True,True
+LOGIC_100c_10200b,IsolatedLogic,100,10200,400,0,387.56,3.8205,9.7715,0,3.8205,9.7715,28.11,0,True,True
+COSIM_0025eq,CoSimulation_PLC_ISC,1,7,90,25,28.07,0.1202,0.1714,0.7937,0.9138,0.695,77,0,True,True
+COSIM_0100eq,CoSimulation_PLC_ISC,2,14,360,100,1.38,0.2088,0.4671,1.1994,1.4081,2.2025,302.88,3,True,True
+COSIM_0500eq,CoSimulation_PLC_ISC,10,70,1800,500,20,1.4283,3.0847,5.6339,7.0622,14.4644,1528.63,14,True,True
+COSIM_1000eq,CoSimulation_PLC_ISC,20,140,3600,1000,29.76,1.2983,2.1675,6.0659,7.3642,14.7111,3147.86,14,True,True

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "0.4.0-m3-catalog",
-  "catalogRevision": "1.0.0",
-  "disclaimer": "Fictional commercial models, reference prices, and lead times for entertainment simulation only; not certified real-world engineering specifications.",
+  "catalogRevision": "1.1.0",
+  "disclaimer": "Fictional commercial models, PLC hardware specs, reference prices, and lead times for entertainment simulation only; not certified real-world engineering or IEC 61131-3 specifications.",
   "items": [
     {
       "catalogId": "cat.tank.vertical_20m3",
@@ -697,6 +697,123 @@
       "solverInfluencePt": "Base civil/estrutural (não simulada hidraulicamente); contabilizada na BOM.",
       "solverInfluenceEn": "Civil/structural pad (not hydraulically simulated); tallied in BOM.",
       "ports": []
+    },
+    {
+      "catalogId": "cat.plc.compact_vc100",
+      "family": "Automation",
+      "fictionalManufacturer": "Vetor Automação",
+      "commercialModel": "VC-100 Compact Micro-PLC",
+      "displayNamePt": "CLP Compacto VC-100 (8DI/8DO/4AI/2AO)",
+      "displayNameEn": "Compact Micro-PLC VC-100 (8DI/8DO/4AI/2AO)",
+      "dimensionsMeters": [0.85, 1.35, 0.45],
+      "boundingRadiusMeters": 0.92,
+      "boundsCenterOffset": [0.0, 0.68, 0.0],
+      "nominalDiameterMm": 0,
+      "innerDiameterM": 0.0,
+      "isPhysicallySimulated": true,
+      "physicalRole": "Controller",
+      "airAssetKey": "electrical_panel_mcc",
+      "visualScale": [0.72, 0.74, 0.78],
+      "fictionalPriceCredits": 9800,
+      "leadTimeDays": 8,
+      "dataRevision": "1.1",
+      "provenance": "Approved AIR procedural kit (M4 PLC cabinet variant, DEC-017)",
+      "solverInfluencePt": "Executa programas FBD determinísticos (2–10 Hz, até 64 blocos) comandando bombas e válvulas via sinais do ISC.",
+      "solverInfluenceEn": "Executes deterministic FBD logic (2–10 Hz, up to 64 blocks) driving pumps and valves via ISC signals.",
+      "controllerDefaults": {
+        "modelCode": "VC-100",
+        "digitalInputCapacity": 8,
+        "digitalOutputCapacity": 8,
+        "analogInputCapacity": 4,
+        "analogOutputCapacity": 2,
+        "defaultScanHz": 2.0,
+        "maxScanHz": 10.0,
+        "maxBlocks": 64,
+        "maxVariables": 64,
+        "defaultModules": ["CPU-100", "DI8/DO8-Base", "AI4/AO2-Base"]
+      },
+      "ports": [
+        { "portId": "power_in", "connectionKind": "Cable400V3PH", "direction": "Inlet", "nominalDiameterMm": 0, "innerDiameterM": 0.0, "networkType": "Power", "localOffset": [-0.42, 0.25, 0.0], "localDirection": [-1.0, 0.0, 0.0] },
+        { "portId": "signal_bus", "connectionKind": "SignalBus", "direction": "Signal", "nominalDiameterMm": 0, "innerDiameterM": 0.0, "networkType": "Signal", "localOffset": [0.42, 0.55, 0.0], "localDirection": [1.0, 0.0, 0.0] }
+      ]
+    },
+    {
+      "catalogId": "cat.plc.modular_vc300",
+      "family": "Automation",
+      "fictionalManufacturer": "Vetor Automação",
+      "commercialModel": "VC-300 Modular Process PLC",
+      "displayNamePt": "CLP Modular de Processo VC-300 (24DI/24DO/12AI/8AO)",
+      "displayNameEn": "Modular Process PLC VC-300 (24DI/24DO/12AI/8AO)",
+      "dimensionsMeters": [1.10, 1.72, 0.52],
+      "boundingRadiusMeters": 1.12,
+      "boundsCenterOffset": [0.0, 0.86, 0.0],
+      "nominalDiameterMm": 0,
+      "innerDiameterM": 0.0,
+      "isPhysicallySimulated": true,
+      "physicalRole": "Controller",
+      "airAssetKey": "electrical_panel_mcc",
+      "visualScale": [0.92, 0.94, 0.95],
+      "fictionalPriceCredits": 21500,
+      "leadTimeDays": 12,
+      "dataRevision": "1.1",
+      "provenance": "Approved AIR procedural kit (M4 PLC cabinet variant, DEC-017)",
+      "solverInfluencePt": "CLP modular intermediário (5–20 Hz, até 256 blocos) para malhas PID, sequenciamento e alternância de bombas.",
+      "solverInfluenceEn": "Mid-range modular PLC (5–20 Hz, up to 256 blocks) for PID loops, sequencing, and pump alternation.",
+      "controllerDefaults": {
+        "modelCode": "VC-300",
+        "digitalInputCapacity": 24,
+        "digitalOutputCapacity": 24,
+        "analogInputCapacity": 12,
+        "analogOutputCapacity": 8,
+        "defaultScanHz": 5.0,
+        "maxScanHz": 20.0,
+        "maxBlocks": 256,
+        "maxVariables": 256,
+        "defaultModules": ["CPU-300", "DI16-A", "DI8/DO8-B", "DO16-C", "AI12-D", "AO8-E"]
+      },
+      "ports": [
+        { "portId": "power_in", "connectionKind": "Cable400V3PH", "direction": "Inlet", "nominalDiameterMm": 0, "innerDiameterM": 0.0, "networkType": "Power", "localOffset": [-0.54, 0.30, 0.0], "localDirection": [-1.0, 0.0, 0.0] },
+        { "portId": "signal_bus", "connectionKind": "SignalBus", "direction": "Signal", "nominalDiameterMm": 0, "innerDiameterM": 0.0, "networkType": "Signal", "localOffset": [0.54, 0.65, 0.0], "localDirection": [1.0, 0.0, 0.0] }
+      ]
+    },
+    {
+      "catalogId": "cat.plc.rack_vc500",
+      "family": "Automation",
+      "fictionalManufacturer": "Vetor Automação",
+      "commercialModel": "VC-500 High-Capacity Rack PLC",
+      "displayNamePt": "CLP Rack Alta Capacidade VC-500 (64DI/64DO/32AI/16AO)",
+      "displayNameEn": "High-Capacity Rack PLC VC-500 (64DI/64DO/32AI/16AO)",
+      "dimensionsMeters": [1.38, 1.98, 0.62],
+      "boundingRadiusMeters": 1.32,
+      "boundsCenterOffset": [0.0, 0.99, 0.0],
+      "nominalDiameterMm": 0,
+      "innerDiameterM": 0.0,
+      "isPhysicallySimulated": true,
+      "physicalRole": "Controller",
+      "airAssetKey": "electrical_panel_mcc",
+      "visualScale": [1.14, 1.08, 1.12],
+      "fictionalPriceCredits": 42000,
+      "leadTimeDays": 18,
+      "dataRevision": "1.1",
+      "provenance": "Approved AIR procedural kit (M4 PLC cabinet variant, DEC-017)",
+      "solverInfluencePt": "CLP de grande porte (10–20 Hz, até 1.024 blocos) para coordenação multi-unidade e múltiplas malhas simultâneas.",
+      "solverInfluenceEn": "High-capacity rack PLC (10–20 Hz, up to 1,024 blocks) for multi-unit coordination and concurrent control loops.",
+      "controllerDefaults": {
+        "modelCode": "VC-500",
+        "digitalInputCapacity": 64,
+        "digitalOutputCapacity": 64,
+        "analogInputCapacity": 32,
+        "analogOutputCapacity": 16,
+        "defaultScanHz": 10.0,
+        "maxScanHz": 20.0,
+        "maxBlocks": 1024,
+        "maxVariables": 1024,
+        "defaultModules": ["CPU-500-Dual", "RACK-DI64", "RACK-DO64", "RACK-AI32", "RACK-AO16"]
+      },
+      "ports": [
+        { "portId": "power_in", "connectionKind": "Cable400V3PH", "direction": "Inlet", "nominalDiameterMm": 0, "innerDiameterM": 0.0, "networkType": "Power", "localOffset": [-0.68, 0.35, 0.0], "localDirection": [-1.0, 0.0, 0.0] },
+        { "portId": "signal_bus", "connectionKind": "SignalBus", "direction": "Signal", "nominalDiameterMm": 0, "innerDiameterM": 0.0, "networkType": "Signal", "localOffset": [0.68, 0.72, 0.0], "localDirection": [1.0, 0.0, 0.0] }
+      ]
     }
   ]
 }

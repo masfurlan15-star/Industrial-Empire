@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using IndustrialEmpire.Core.Automation;
 using IndustrialEmpire.Core.Hydraulics;
 
 namespace IndustrialEmpire.Core.Engineering;
@@ -725,7 +726,8 @@ public static class EngineeringAssistant
         IndustrialProject project,
         IndustrialCatalog catalog,
         ProjectCompilationResult? compiled = null,
-        IReadOnlyDictionary<string, HydraulicStepResult>? latestResults = null)
+        IReadOnlyDictionary<string, HydraulicStepResult>? latestResults = null,
+        bool skipSpatialOverlapCheck = false)
     {
         List<EngineeringDiagnostic> list = [];
 
@@ -822,13 +824,31 @@ public static class EngineeringAssistant
                 }
             }
 
-            // Check overlap warning
-            if (PortCompatibilityAndRouter.CheckEquipmentOverlap(project, catalog, eq.CatalogId, eq.Transform.Position, eq.Id.Value, out string? otherName))
+            // Check overlap warning (skipped during live Test Mode ticks to eliminate O(N^2) runtime spikes!)
+            if (!skipSpatialOverlapCheck && PortCompatibilityAndRouter.CheckEquipmentOverlap(project, catalog, eq.CatalogId, eq.Transform.Position, eq.Id.Value, out string? otherName))
             {
                 list.Add(new("VISUAL_OVERLAP", DiagnosticSeverity.Warning, DiagnosticOrigin.TopologicalStatic, eq.Id.Value,
                     $"Sobreposição espacial próxima entre '{eq.DisplayName}' e '{otherName}'.",
                     $"Spatial overlap proximity between '{eq.DisplayName}' and '{otherName}'.",
                     "Afaste os equipamentos usando a ferramenta Mover.", "Separate equipments using the Move tool."));
+            }
+        }
+
+        // M4 Automation integrity check: never allow FBD programs silently bound to deleted equipments!
+        foreach (FbdProgramDefinition prog in project.Programs)
+        {
+            if (!string.IsNullOrWhiteSpace(prog.BoundControllerId) && !project.TryGetEquipment(prog.BoundControllerId, out _))
+            {
+                list.Add(new("ORPHAN_AUTOMATION_PROGRAM", DiagnosticSeverity.Warning, DiagnosticOrigin.TopologicalStatic, null,
+                    $"Programa FBD '{prog.Name}' está vinculado a um CLP removido ('{prog.BoundControllerId}').",
+                    $"FBD program '{prog.Name}' is bound to a removed PLC ('{prog.BoundControllerId}').",
+                    "Associe o programa a um CLP existente ou remova-o.", "Bind the program to an active PLC or remove it."));
+            }
+
+            foreach (FbdBlockNode b in prog.Blocks)
+            {
+                CheckProgramTagReference(project, prog, b, b.Parameters.TagId, list);
+                CheckProgramTagReference(project, prog, b, b.Parameters.SecondaryTagId, list);
             }
         }
 
@@ -893,11 +913,132 @@ public static class EngineeringAssistant
         return Summarize(list);
     }
 
+    private static void CheckProgramTagReference(
+        IndustrialProject project,
+        FbdProgramDefinition prog,
+        FbdBlockNode block,
+        string? tagId,
+        List<EngineeringDiagnostic> list)
+    {
+        if (string.IsNullOrWhiteSpace(tagId)) return;
+        int dot = tagId.LastIndexOf('.');
+        if (dot <= 0) return;
+        string equipPrefix = tagId[..dot];
+        // Ignore pure internal/user tags (int.*, sp.*, var.*)
+        if (equipPrefix.StartsWith("int", StringComparison.OrdinalIgnoreCase)
+            || equipPrefix.StartsWith("sp", StringComparison.OrdinalIgnoreCase)
+            || equipPrefix.StartsWith("var", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        if (!project.TryGetEquipment(equipPrefix, out _))
+        {
+            list.Add(new("BROKEN_AUTOMATION_TAG_REF", DiagnosticSeverity.BlockingError, DiagnosticOrigin.TopologicalStatic, prog.BoundControllerId,
+                $"Bloco '{block.Label}' no programa '{prog.Name}' referencia equipamento removido ('{tagId}').",
+                $"Block '{block.Label}' in program '{prog.Name}' references missing equipment ('{tagId}').",
+                "Atualize a tag no Editor FBD ou restaure o equipamento.",
+                "Remap the tag in the FBD Editor or restore the equipment."));
+        }
+    }
+
     private static EngineeringAssistantReport Summarize(List<EngineeringDiagnostic> list)
     {
         int info = list.Count(d => d.Severity == DiagnosticSeverity.Info);
         int warn = list.Count(d => d.Severity == DiagnosticSeverity.Warning);
         int err = list.Count(d => d.Severity == DiagnosticSeverity.BlockingError);
         return new(info, warn, err, err == 0, list);
+    }
+}
+
+// ==================== 5. PROJECT -> M4 AUTOMATION + M2 ISC CO-SIMULATION COMPILER ====================
+
+public sealed record ProjectAutomationCompilationResult(
+    bool HydraulicSucceeded,
+    bool AllControllersCompiled,
+    ProjectCompilationResult HydraulicCompilation,
+    AutomationExecutionEngine? AutomationEngine,
+    IReadOnlyDictionary<string, IReadOnlyList<ProgramCompileDiagnostic>> ControllerDiagnostics);
+
+/// <summary>
+/// Compiles an IndustrialProject containing both hydraulic equipment and virtual PLCs + FBD programs
+/// into a coupled deterministic AutomationExecutionEngine + HydraulicSimulationEngine co-simulator.
+/// </summary>
+public static class ProjectToAutomationCompiler
+{
+    public static ProjectAutomationCompilationResult CompileAll(
+        IndustrialProject project,
+        IndustrialCatalog catalog,
+        ulong seed = 20261127UL,
+        double tickDtSeconds = 0.5)
+    {
+        ProjectCompilationResult hyd = ProjectToHydraulicCompiler.Compile(project, catalog, seed, tickDtSeconds);
+        Dictionary<string, IReadOnlyList<ProgramCompileDiagnostic>> ctrlDiags = new(StringComparer.Ordinal);
+
+        if (!hyd.Succeeded || hyd.Engine is null)
+        {
+            return new(false, false, hyd, null, ctrlDiags);
+        }
+
+        AutomationExecutionEngine auto = new();
+        auto.BindToCompiledProject(project, catalog, hyd);
+
+        // Register any custom internal/setpoint variables referenced in project programs (int.*, sp.*, var.*)
+        foreach (FbdProgramDefinition prog in project.Programs)
+        {
+            foreach (FbdBlockNode b in prog.Blocks)
+            {
+                EnsureInternalTagRegistered(b.Parameters.TagId, auto.Registry);
+                EnsureInternalTagRegistered(b.Parameters.SecondaryTagId, auto.Registry);
+            }
+        }
+
+        bool allPlcOk = true;
+        foreach (ProjectEquipment eq in project.Equipments.OrderBy(e => e.Id.Value, StringComparer.Ordinal))
+        {
+            if (!catalog.TryGetItem(eq.CatalogId, out CatalogItemDefinition cat)
+                || cat.PhysicalRole != PhysicalEquipmentRole.Controller
+                || cat.ControllerDefaults is null)
+            {
+                continue;
+            }
+
+            FbdProgramDefinition prog = project.FindProgramForController(eq.Id.Value)
+                ?? new FbdProgramDefinition($"prog.{eq.Id.Value}", $"{eq.DisplayName} Logic", boundControllerId: eq.Id.Value);
+
+            VirtualControllerRuntime ctrl = new(eq.Id.Value, eq.DisplayName, cat.ControllerDefaults.ToHardwareSpec(), prog);
+            if (project.ControllerConfigs.TryGetValue(eq.Id.Value, out ControllerProjectConfig? cfg))
+            {
+                ctrl.ScanHz = Math.Clamp(cfg.ScanHz, 0.25, ctrl.Hardware.MaxScanHz);
+                ctrl.RunState = cfg.InitialRunState;
+                ctrl.OperationMode = cfg.InitialMode;
+                ctrl.StopPolicy = cfg.StopPolicy;
+            }
+
+            FbdCompileResult cRes = ctrl.TryCompileAndPromote(prog, auto.Registry, resetMemory: true);
+            ctrlDiags[eq.Id.Value] = cRes.Diagnostics;
+            if (!cRes.Succeeded)
+            {
+                allPlcOk = false;
+                ctrl.RunState = PlcRunState.Fault;
+                ctrl.LastFaultReason = "PROGRAM_INVALID";
+            }
+
+            auto.AddController(ctrl);
+        }
+
+        return new(true, allPlcOk, hyd, auto, ctrlDiags);
+    }
+
+    private static void EnsureInternalTagRegistered(string? tagId, SignalRegistry reg)
+    {
+        if (string.IsNullOrWhiteSpace(tagId) || reg.TryGetIndex(tagId, out _)) return;
+        if (tagId.StartsWith("int.bool.", StringComparison.OrdinalIgnoreCase))
+            reg.RegisterTag(new SignalTagDefinition(tagId, tagId, SignalDataType.Bool, SignalCategory.InternalVariable, "", null, null, SignalValue.FromBool(false), SignalValue.FromBool(false)));
+        else if (tagId.StartsWith("int.int.", StringComparison.OrdinalIgnoreCase))
+            reg.RegisterTag(new SignalTagDefinition(tagId, tagId, SignalDataType.Int, SignalCategory.InternalVariable, "", null, null, SignalValue.FromInt(0), SignalValue.FromInt(0)));
+        else if (tagId.StartsWith("int.", StringComparison.OrdinalIgnoreCase) || tagId.StartsWith("var.", StringComparison.OrdinalIgnoreCase))
+            reg.RegisterTag(new SignalTagDefinition(tagId, tagId, SignalDataType.Real, SignalCategory.InternalVariable, "", null, null, SignalValue.FromReal(0.0), SignalValue.FromReal(0.0)));
+        else if (tagId.StartsWith("sp.", StringComparison.OrdinalIgnoreCase))
+            reg.RegisterTag(new SignalTagDefinition(tagId, tagId, SignalDataType.Real, SignalCategory.Setpoint, "", null, null, SignalValue.FromReal(50.0), SignalValue.FromReal(50.0)));
     }
 }

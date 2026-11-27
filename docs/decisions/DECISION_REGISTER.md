@@ -21,6 +21,7 @@ Data de consolidação: 26/11/2026. Aprovado significa direção conceitual auto
 
 | DEC-015 | 27/11/2026 | Aprovação humana formal pelo fundador após teste interativo da versão `0.2.1` (`v0.2.1-m1.1-candidate` / `cf442f6`): direção **Adaptive Industrial Realism (AIR)** e marco **M1.1** aprovados (`docs/decisions/M1_1_HUMAN_APPROVAL.md`, `m1_human_pilot_approved = true`). Autorizado o desenvolvimento do marco **M2 Industrial Simulation Core (`0.3.0`)**; M3 permanece não autorizado. |
 | DEC-016 | 27/11/2026 | Aprovação humana formal pelo fundador após avaliação técnica e teste interativo da versão `0.3.0` (`v0.3.0-m2-candidate` / `d9b10ee`): marco **M2 Industrial Simulation Core** aprovado (`docs/decisions/M2_HUMAN_APPROVAL.md`). Autorizado o desenvolvimento do marco **M3 Engineering Workspace (`0.4.0`)**; M4 permanece não autorizado. |
+| DEC-017 | 27/11/2026 | Aprovação humana formal pelo fundador com autorização expressa para continuidade após a entrega da versão `0.4.0` (`v0.4.0-m3-candidate` / `350abab` / `c9da0ac`): marco **M3 Engineering Workspace** aprovado (`docs/decisions/M3_HUMAN_APPROVAL.md`). Autorizado o desenvolvimento do marco **M4 Automation & Control (`0.5.0`)** incluindo auditoria de estabilidade de quadros do M3; M5 permanece não autorizado. |
 
 ## Hipóteses ainda não validadas
 - Nome, região, nomes de empresas, capital/contrato de exemplo e quantidades de entidades são provisórios.

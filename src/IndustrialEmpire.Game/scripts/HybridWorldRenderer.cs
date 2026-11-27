@@ -99,6 +99,17 @@ public sealed class HybridWorldRenderer
     private int _lastTransitions;
     private float _animTime;
 
+    // Pre-allocated frame-stability caches (eliminates per-tick GC spikes & 44ms LOD multi-sector hitches)
+    private readonly Dictionary<(string Net, string Node), HydraulicNodeResult> _syncNodeMap = new();
+    private readonly Dictionary<(string Net, string Node), HydraulicTankResult> _syncTankMap = new();
+    private readonly Dictionary<(string Net, string Link), HydraulicLinkResult> _syncLinkMap = new();
+    private ProjectCompilationResult? _cachedCompiledRef;
+    private ScalabilityScenarioManifest? _cachedManifestRef;
+    private HydraulicScenarioBundle? _cachedProjectAdapter;
+    private readonly Queue<string> _pendingDirtySectors = new();
+    private readonly HashSet<string> _pendingDirtySectorSet = new(StringComparer.Ordinal);
+    private const int MaxDirtySectorsRebuiltPerLodPass = 2;
+
     private sealed class MultiMeshSlot
     {
         public required MultiMeshInstance3D Node { get; init; }
@@ -167,6 +178,11 @@ public sealed class HybridWorldRenderer
         _liveFlowM3s.Clear();
         _multiMeshes.Clear();
         _equipmentMultiMeshLookup.Clear();
+        _pendingDirtySectors.Clear();
+        _pendingDirtySectorSet.Clear();
+        _cachedCompiledRef = null;
+        _cachedManifestRef = null;
+        _cachedProjectAdapter = null;
         _selectedIndex = -1;
 
         _worldContainer = new Node3D { Name = $"HybridWorld_{manifest.ScenarioId}_{mode}" };
@@ -571,32 +587,37 @@ public sealed class HybridWorldRenderer
     {
         if (_manifest is null || compiled.Engine is null || latestResults.Count == 0) return 0.0;
 
-        Dictionary<string, EquipmentHydraulicBinding> legacyBindings = new(StringComparer.Ordinal);
-        foreach (var kv in compiled.BindingsByEquipmentId)
+        if (!ReferenceEquals(_cachedCompiledRef, compiled) || !ReferenceEquals(_cachedManifestRef, _manifest) || _cachedProjectAdapter is null)
         {
-            legacyBindings[kv.Key] = new EquipmentHydraulicBinding(
-                kv.Value.EquipmentId, kv.Value.NetworkId, kv.Value.HydraulicNodeId, kv.Value.HydraulicLinkId, kv.Value.InstrumentId);
+            Dictionary<string, EquipmentHydraulicBinding> legacyBindings = new(compiled.BindingsByEquipmentId.Count, StringComparer.Ordinal);
+            foreach (var kv in compiled.BindingsByEquipmentId)
+            {
+                legacyBindings[kv.Key] = new EquipmentHydraulicBinding(
+                    kv.Value.EquipmentId, kv.Value.NetworkId, kv.Value.HydraulicNodeId, kv.Value.HydraulicLinkId, kv.Value.InstrumentId);
+            }
+
+            _cachedProjectAdapter = new HydraulicScenarioBundle
+            {
+                ScenarioId = HydraulicScenarioId.H04_PumpSystemCurve,
+                Code = project.ProjectId.Value,
+                TitlePt = project.Name,
+                TitleEn = project.Name,
+                DescriptionPt = project.Description,
+                DescriptionEn = project.Description,
+                Engine = compiled.Engine,
+                VisualManifest = _manifest,
+                BindingsByEquipmentId = legacyBindings,
+                TotalHydraulicNodes = compiled.TotalHydraulicNodes,
+                TotalHydraulicLinks = compiled.TotalHydraulicLinks,
+                LargestCoupledComponentNodes = compiled.Engine.Networks.Count > 0 ? compiled.Engine.Networks.Max(n => n.Definition.Nodes.Count) : 0,
+                LargestCoupledComponentLinks = compiled.Engine.Networks.Count > 0 ? compiled.Engine.Networks.Max(n => n.Definition.Links.Count) : 0,
+                EquipmentCount = project.Equipments.Count
+            };
+            _cachedCompiledRef = compiled;
+            _cachedManifestRef = _manifest;
         }
 
-        HydraulicScenarioBundle adapter = new()
-        {
-            ScenarioId = HydraulicScenarioId.H04_PumpSystemCurve,
-            Code = project.ProjectId.Value,
-            TitlePt = project.Name,
-            TitleEn = project.Name,
-            DescriptionPt = project.Description,
-            DescriptionEn = project.Description,
-            Engine = compiled.Engine,
-            VisualManifest = _manifest,
-            BindingsByEquipmentId = legacyBindings,
-            TotalHydraulicNodes = compiled.TotalHydraulicNodes,
-            TotalHydraulicLinks = compiled.TotalHydraulicLinks,
-            LargestCoupledComponentNodes = compiled.Engine.Networks.Count > 0 ? compiled.Engine.Networks.Max(n => n.Definition.Nodes.Count) : 0,
-            LargestCoupledComponentLinks = compiled.Engine.Networks.Count > 0 ? compiled.Engine.Networks.Max(n => n.Definition.Links.Count) : 0,
-            EquipmentCount = project.Equipments.Count
-        };
-
-        double syncMs = SyncHydraulicsToVisuals(adapter, latestResults);
+        double syncMs = SyncHydraulicsToVisuals(_cachedProjectAdapter, latestResults);
 
         // Also tint routed 3D pipes according to Flow / Pressure overlay or active flow highlight
         if (_pipeSegmentMeshesByConnId.Count > 0)
@@ -604,9 +625,7 @@ public sealed class HybridWorldRenderer
             foreach (var kv in _pipeSegmentMeshesByConnId)
             {
                 if (!compiled.PipeLinkByConnectionId.TryGetValue(kv.Key, out var pRef)) continue;
-                if (!latestResults.TryGetValue(pRef.NetworkId, out HydraulicStepResult? step)) continue;
-                HydraulicLinkResult? lk = step.Links.FirstOrDefault(l => l.LinkId == pRef.LinkId);
-                if (lk is null || kv.Value.Count == 0) continue;
+                if (!_syncLinkMap.TryGetValue((pRef.NetworkId, pRef.LinkId), out HydraulicLinkResult? lk) || kv.Value.Count == 0) continue;
 
                 double flowM3h = Math.Abs(UnitConversions.FlowM3sToM3h(lk.FlowRateM3s));
                 Color pipeCol = _dataOverlayMode == HydraulicVisualOverlayMode.Flow
@@ -806,13 +825,28 @@ public sealed class HybridWorldRenderer
 
             if (forceFullRebuild)
             {
+                _pendingDirtySectors.Clear();
+                _pendingDirtySectorSet.Clear();
                 RebuildMultiMeshBatchesForAllSectors();
             }
-            else if (dirtySectors.Count > 0)
+            else
             {
                 foreach (string sectorId in dirtySectors)
                 {
+                    if (_pendingDirtySectorSet.Add(sectorId))
+                    {
+                        _pendingDirtySectors.Enqueue(sectorId);
+                    }
+                }
+
+                // Amortize dirty sector MultiMesh rebuilds to eliminate single-frame hitches on 500+ eq complexes!
+                int rebuilt = 0;
+                while (_pendingDirtySectors.Count > 0 && rebuilt < MaxDirtySectorsRebuiltPerLodPass)
+                {
+                    string sectorId = _pendingDirtySectors.Dequeue();
+                    _pendingDirtySectorSet.Remove(sectorId);
                     RebuildMultiMeshBatchesForSector(sectorId);
+                    rebuilt++;
                 }
             }
         }
@@ -820,6 +854,21 @@ public sealed class HybridWorldRenderer
         sw.Stop();
         _lastLodEvalMs = sw.Elapsed.TotalMilliseconds;
         _lastTransitions = transitions;
+    }
+
+    /// <summary>
+    /// Smoothly drains at most one queued dirty MultiMesh sector on non-LOD frames so large camera sweeps
+    /// stay responsive without 40ms spikes.
+    /// </summary>
+    public double DrainOnePendingDirtySector()
+    {
+        if (_pendingDirtySectors.Count == 0 || _manifest is null) return 0.0;
+        Stopwatch sw = Stopwatch.StartNew();
+        string sectorId = _pendingDirtySectors.Dequeue();
+        _pendingDirtySectorSet.Remove(sectorId);
+        RebuildMultiMeshBatchesForSector(sectorId);
+        sw.Stop();
+        return sw.Elapsed.TotalMilliseconds;
     }
 
     public void SetDataOverlayMode(HydraulicVisualOverlayMode overlay)
@@ -844,10 +893,13 @@ public sealed class HybridWorldRenderer
         if (_manifest is null || latestResults.Count == 0) return 0.0;
         Stopwatch sw = Stopwatch.StartNew();
 
-        // Pre-index results by (NetworkId, NodeId / LinkId) for O(1) lookup across 500+ equipments
-        Dictionary<(string Net, string Node), HydraulicNodeResult> nodeMap = new();
-        Dictionary<(string Net, string Node), HydraulicTankResult> tankMap = new();
-        Dictionary<(string Net, string Link), HydraulicLinkResult> linkMap = new();
+        // Reuse pre-allocated dictionaries to eliminate per-tick GC pressure on 500+ equipment complexes!
+        _syncNodeMap.Clear();
+        _syncTankMap.Clear();
+        _syncLinkMap.Clear();
+        Dictionary<(string Net, string Node), HydraulicNodeResult> nodeMap = _syncNodeMap;
+        Dictionary<(string Net, string Node), HydraulicTankResult> tankMap = _syncTankMap;
+        Dictionary<(string Net, string Link), HydraulicLinkResult> linkMap = _syncLinkMap;
 
         foreach (HydraulicStepResult r in latestResults.Values)
         {

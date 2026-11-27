@@ -36,6 +36,8 @@ public partial class WorkspaceUiController : CanvasLayer
 {
     // Top bar & mode events
     public event Action<WorkspaceMode>? WorkspaceModeRequested;
+    public event Action<int>? AutomationPanelRequested;
+    public event Action? LoadAutomatedShowcaseRequested;
     public event Action? NewEmptyProjectRequested;
     public event Action? LoadShowcaseProjectRequested;
     public event Action? DuplicateProjectRequested;
@@ -98,6 +100,8 @@ public partial class WorkspaceUiController : CanvasLayer
     private Label _statusBarLbl = null!;
     private Button _btnModeBuild = null!;
     private Button _btnModeTest = null!;
+    private Button _btnOpenFbd = null!;
+    private Button _btnOpenHmi = null!;
     private Button _btnModeM2 = null!;
     private Button _btnModeDemo = null!;
     private Button _btnNewEmpty = null!;
@@ -107,6 +111,12 @@ public partial class WorkspaceUiController : CanvasLayer
     private Button _btnSaveProj = null!;
     private Button _btnLoadProj = null!;
     private Button _btnLang = null!;
+
+    // Frame-stability caches to prevent redundant style/UI rebuilds on every simulation tick
+    private string _lastHeaderHighlightKey = "";
+    private string _lastInspectorKey = "";
+    private string _lastBomKey = "";
+    private string _lastAssistKey = "";
 
     // Left tabs
     private TabContainer _leftTabs = null!;
@@ -179,6 +189,14 @@ public partial class WorkspaceUiController : CanvasLayer
 
     public UiLanguage CurrentLanguage => _lang;
     public bool IsUiVisible => _root is not null && _root.Visible;
+    public int ActiveRightTab => _rightTabs?.CurrentTab ?? 0;
+
+    public void SelectRightTabAndNotify(int index)
+    {
+        SelectRightTab(index);
+        _lastBomKey = "";
+        _lastAssistKey = "";
+    }
 
     public override void _Ready()
     {
@@ -265,103 +283,141 @@ public partial class WorkspaceUiController : CanvasLayer
 
         if (_toolHintLbl is not null)
         {
-            _toolHintLbl.Text = !string.IsNullOrWhiteSpace(connectPrompt)
+            string hint = !string.IsNullOrWhiteSpace(connectPrompt)
                 ? connectPrompt!
                 : (_lang == UiLanguage.PtBr
                     ? "Clique no 3D para usar a ferramenta ativa. R: girar 90° • Del: remover • Ctrl+Z/Y: desfazer/refazer."
                     : "Click in 3D to use active tool. R: rotate 90° • Del: remove • Ctrl+Z/Y: undo/redo.");
+            if (_toolHintLbl.Text != hint) _toolHintLbl.Text = hint;
         }
 
-        RefreshInspectorFields();
-        UpdateButtonHighlights();
+        string inspKey = selectedEquipment is null
+            ? "none"
+            : $"{selectedEquipment.Id.Value}|{project.ProjectRevision}|{_lang}";
+        if (_lastInspectorKey != inspKey)
+        {
+            _lastInspectorKey = inspKey;
+            RefreshInspectorFields();
+        }
+
+        string hdrKey = $"{mode}|{tool}|{overlay}|{testPaused}|{_lang}";
+        if (_lastHeaderHighlightKey != hdrKey)
+        {
+            _lastHeaderHighlightKey = hdrKey;
+            UpdateButtonHighlights();
+        }
     }
 
     public void UpdateDerivedViews(
         IndustrialProject project,
         IndustrialCatalog catalog,
-        ProjectBomReport bom,
-        ProcessFlowsheetGraph flowsheet,
-        EngineeringAssistantReport assistant,
+        ProjectBomReport? bom,
+        ProcessFlowsheetGraph? flowsheet,
+        EngineeringAssistantReport? assistant,
         string? selectedEquipmentId,
         ProjectCompilationResult? compiled = null,
         IReadOnlyDictionary<string, HydraulicStepResult>? latestResults = null,
-        double lastPhysicsTickMs = 0.0)
+        double lastPhysicsTickMs = 0.0,
+        bool forceAllTabs = true)
     {
-        // 1. 2D Flowsheet
-        _flowsheet?.SetGraph(flowsheet, selectedEquipmentId);
+        int activeRight = _rightTabs?.CurrentTab ?? 0;
 
-        // 2. BOM
-        if (_bomSummaryLbl is not null && _bomTableLbl is not null)
+        // 1. 2D Flowsheet (only redraw if visible or forced!)
+        if (flowsheet is not null && (forceAllTabs || activeRight == 1))
         {
-            _bomSummaryLbl.Text = _lang == UiLanguage.PtBr
-                ? $"Equip.: {bom.TotalEquipmentCount} ({bom.SimulatedEquipmentCount} sim. / {bom.StructuralEquipmentCount} estr.) | Tubos: {bom.TotalPipeLengthMeters:F1} m\nRef. fictícia: {bom.TotalFictionalReferenceCostCredits:N0} cr | Prazo máx.: {bom.MaxLeadTimeDays} d\n(Valores fictícios de referência — sem economia M4)"
-                : $"Equip.: {bom.TotalEquipmentCount} ({bom.SimulatedEquipmentCount} sim. / {bom.StructuralEquipmentCount} struct.) | Pipe: {bom.TotalPipeLengthMeters:F1} m\nFictional ref.: {bom.TotalFictionalReferenceCostCredits:N0} cr | Max lead: {bom.MaxLeadTimeDays} d\n(Fictional reference values — no M4 economy)";
-
-            StringBuilder sb = new();
-            foreach (BomLineItem l in bom.Lines)
-            {
-                string tag = l.Category switch
-                {
-                    BomItemCategory.CatalogSimulatedEquipment => "[SIM]",
-                    BomItemCategory.CatalogStructuralEquipment => "[EST]",
-                    BomItemCategory.ProceduralPiping => "[TUB]",
-                    _ => "[CON]"
-                };
-                sb.AppendLine($"{tag} {l.Quantity:G} {l.Unit} × {l.CommercialModel}");
-                sb.AppendLine($"     {l.FictionalManufacturer} • Ref: {l.ExtendedReferencePriceCredits:N0} cr");
-            }
-            _bomTableLbl.Text = sb.ToString();
+            _flowsheet?.SetGraph(flowsheet, selectedEquipmentId);
         }
 
-        // 3. Engineering Assistant
-        if (_assistSummaryLbl is not null && _assistListBox is not null)
+        // 2. BOM (only rebuild when topology changed & visible or forced!)
+        if (bom is not null && _bomSummaryLbl is not null && _bomTableLbl is not null && (forceAllTabs || activeRight == 2))
         {
-            _assistSummaryLbl.Text = _lang == UiLanguage.PtBr
-                ? $"Pronto p/ Simular: {(assistant.IsReadyToSimulate ? "SIM" : "NÃO")} | Erros: {assistant.BlockingErrorCount} | Avisos: {assistant.WarningCount} | Info: {assistant.InfoCount}"
-                : $"Ready to Simulate: {(assistant.IsReadyToSimulate ? "YES" : "NO")} | Errors: {assistant.BlockingErrorCount} | Warn: {assistant.WarningCount} | Info: {assistant.InfoCount}";
-
-            foreach (Node ch in _assistListBox.GetChildren()) ch.QueueFree();
-            int shown = Math.Min(assistant.Diagnostics.Count, 24);
-            for (int i = 0; i < shown; i++)
+            string bomKey = $"{project.TopologyRevision}|{bom.TotalEquipmentCount}|{bom.Lines.Count}|{_lang}";
+            if (_lastBomKey != bomKey)
             {
-                EngineeringDiagnostic d = assistant.Diagnostics[i];
-                string originTag = d.Origin == DiagnosticOrigin.TopologicalStatic ? "ESTÁTICO" : "SIMULAÇÃO";
-                string sevTag = d.Severity switch
-                {
-                    DiagnosticSeverity.BlockingError => "ERRO",
-                    DiagnosticSeverity.Warning => "AVISO",
-                    _ => "INFO"
-                };
-                string msg = _lang == UiLanguage.PtBr ? d.MessagePt : d.MessageEn;
-                string sug = _lang == UiLanguage.PtBr ? d.SuggestionPt : d.SuggestionEn;
+                _lastBomKey = bomKey;
+                _bomSummaryLbl.Text = _lang == UiLanguage.PtBr
+                    ? $"Equip.: {bom.TotalEquipmentCount} ({bom.SimulatedEquipmentCount} sim. / {bom.StructuralEquipmentCount} estr.) | Tubos: {bom.TotalPipeLengthMeters:F1} m\nRef. fictícia: {bom.TotalFictionalReferenceCostCredits:N0} cr | Prazo máx.: {bom.MaxLeadTimeDays} d\n(Valores fictícios de referência — sem economia M5)"
+                    : $"Equip.: {bom.TotalEquipmentCount} ({bom.SimulatedEquipmentCount} sim. / {bom.StructuralEquipmentCount} struct.) | Pipe: {bom.TotalPipeLengthMeters:F1} m\nFictional ref.: {bom.TotalFictionalReferenceCostCredits:N0} cr | Max lead: {bom.MaxLeadTimeDays} d\n(Fictional reference values — no M5 economy)";
 
-                Button itemBtn = new()
+                StringBuilder sb = new();
+                foreach (BomLineItem l in bom.Lines)
                 {
-                    Text = $"[{sevTag} | {originTag}] {msg}\n→ {sug}",
-                    Alignment = HorizontalAlignment.Left,
-                    AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                    CustomMinimumSize = new Vector2(0, 44)
-                };
-                itemBtn.AddThemeFontSizeOverride("font_size", 10);
-                itemBtn.AddThemeStyleboxOverride("normal", _btnNorm);
-                itemBtn.AddThemeStyleboxOverride("hover", _btnHov);
-                Color col = d.Severity switch
-                {
-                    DiagnosticSeverity.BlockingError => new Color("#F2A08D"),
-                    DiagnosticSeverity.Warning => new Color("#E5C47B"),
-                    _ => new Color("#B9CBD9")
-                };
-                itemBtn.AddThemeColorOverride("font_color", col);
-                if (!string.IsNullOrWhiteSpace(d.TargetEquipmentId))
-                {
-                    string targetId = d.TargetEquipmentId;
-                    itemBtn.Pressed += () => FocusEquipmentRequested?.Invoke(targetId);
+                    string tag = l.Category switch
+                    {
+                        BomItemCategory.CatalogSimulatedEquipment => "[SIM]",
+                        BomItemCategory.CatalogStructuralEquipment => "[EST]",
+                        BomItemCategory.ProceduralPiping => "[TUB]",
+                        _ => "[CON]"
+                    };
+                    sb.AppendLine($"{tag} {l.Quantity:G} {l.Unit} × {l.CommercialModel}");
+                    sb.AppendLine($"     {l.FictionalManufacturer} • Ref: {l.ExtendedReferencePriceCredits:N0} cr");
                 }
-                _assistListBox.AddChild(itemBtn);
+                _bomTableLbl.Text = sb.ToString();
             }
         }
 
-        // 4. Test Mode Live Solver Summary & Selected Equipment Calculated Fields
+        // 3. Engineering Assistant (skip hidden tab & deduplicate identical diagnostics to eliminate QueueFree/Button churn!)
+        if (assistant is not null && _assistSummaryLbl is not null && _assistListBox is not null && (forceAllTabs || activeRight == 3))
+        {
+            string assistKey = $"{assistant.IsReadyToSimulate}|{assistant.BlockingErrorCount}|{assistant.WarningCount}|{assistant.InfoCount}|{assistant.Diagnostics.Count}|{(assistant.Diagnostics.Count > 0 ? assistant.Diagnostics[0].Code : "")}|{_lang}";
+            if (_lastAssistKey != assistKey)
+            {
+                _lastAssistKey = assistKey;
+                _assistSummaryLbl.Text = _lang == UiLanguage.PtBr
+                    ? $"Pronto p/ Simular: {(assistant.IsReadyToSimulate ? "SIM" : "NÃO")} | Erros: {assistant.BlockingErrorCount} | Avisos: {assistant.WarningCount} | Info: {assistant.InfoCount}"
+                    : $"Ready to Simulate: {(assistant.IsReadyToSimulate ? "YES" : "NO")} | Errors: {assistant.BlockingErrorCount} | Warn: {assistant.WarningCount} | Info: {assistant.InfoCount}";
+
+                foreach (Node ch in _assistListBox.GetChildren()) ch.QueueFree();
+                int shown = Math.Min(assistant.Diagnostics.Count, 24);
+                for (int i = 0; i < shown; i++)
+                {
+                    EngineeringDiagnostic d = assistant.Diagnostics[i];
+                    string originTag = d.Origin == DiagnosticOrigin.TopologicalStatic ? "ESTÁTICO" : "SIMULAÇÃO";
+                    string sevTag = d.Severity switch
+                    {
+                        DiagnosticSeverity.BlockingError => "ERRO",
+                        DiagnosticSeverity.Warning => "AVISO",
+                        _ => "INFO"
+                    };
+                    string msg = _lang == UiLanguage.PtBr ? d.MessagePt : d.MessageEn;
+                    string sug = _lang == UiLanguage.PtBr ? d.SuggestionPt : d.SuggestionEn;
+
+                    Button itemBtn = new()
+                    {
+                        Text = $"[{sevTag} | {originTag}] {msg}\n→ {sug}",
+                        Alignment = HorizontalAlignment.Left,
+                        AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                        CustomMinimumSize = new Vector2(0, 44)
+                    };
+                    itemBtn.AddThemeFontSizeOverride("font_size", 10);
+                    itemBtn.AddThemeStyleboxOverride("normal", _btnNorm);
+                    itemBtn.AddThemeStyleboxOverride("hover", _btnHov);
+                    Color col = d.Severity switch
+                    {
+                        DiagnosticSeverity.BlockingError => new Color("#F2A08D"),
+                        DiagnosticSeverity.Warning => new Color("#E5C47B"),
+                        _ => new Color("#B9CBD9")
+                    };
+                    itemBtn.AddThemeColorOverride("font_color", col);
+                    if (!string.IsNullOrWhiteSpace(d.TargetEquipmentId))
+                    {
+                        string targetId = d.TargetEquipmentId;
+                        itemBtn.Pressed += () => FocusEquipmentRequested?.Invoke(targetId);
+                    }
+                    _assistListBox.AddChild(itemBtn);
+                }
+            }
+        }
+
+        // 4. Test Mode Live Solver Summary & Selected Equipment Calculated Fields (cheap text update)
+        UpdateLiveCalculatedInspector(compiled, latestResults, lastPhysicsTickMs);
+    }
+
+    public void UpdateLiveInspectorOnly(
+        ProjectCompilationResult? compiled,
+        IReadOnlyDictionary<string, HydraulicStepResult>? latestResults,
+        double lastPhysicsTickMs)
+    {
         UpdateLiveCalculatedInspector(compiled, latestResults, lastPhysicsTickMs);
     }
 
@@ -673,10 +729,12 @@ public partial class WorkspaceUiController : CanvasLayer
         bool pt = _lang == UiLanguage.PtBr;
         if (_btnModeBuild is not null) _btnModeBuild.Text = pt ? "Construção M3" : "Build M3";
         if (_btnModeTest is not null) _btnModeTest.Text = pt ? "▶ Teste ISC" : "▶ Test ISC";
+        if (_btnOpenFbd is not null) _btnOpenFbd.Text = pt ? "Editor FBD" : "FBD Editor";
+        if (_btnOpenHmi is not null) _btnOpenHmi.Text = pt ? "Supervisório HMI" : "ISA-101 HMI";
         if (_btnModeM2 is not null) _btnModeM2.Text = pt ? "Cenários M2" : "M2 Scenarios";
         if (_btnModeDemo is not null) _btnModeDemo.Text = pt ? "Demo AIR" : "AIR Demo";
         if (_btnNewEmpty is not null) _btnNewEmpty.Text = pt ? "Novo Vazio" : "New Empty";
-        if (_btnShowcase is not null) _btnShowcase.Text = pt ? "Piloto M3" : "M3 Pilot";
+        if (_btnShowcase is not null) _btnShowcase.Text = pt ? "Piloto M4" : "M4 Pilot";
         if (_btnUndo is not null) _btnUndo.Text = pt ? "Desfazer" : "Undo";
         if (_btnRedo is not null) _btnRedo.Text = pt ? "Refazer" : "Redo";
         if (_btnSaveProj is not null) _btnSaveProj.Text = pt ? "Salvar" : "Save";
@@ -801,22 +859,26 @@ public partial class WorkspaceUiController : CanvasLayer
         topRow.AddThemeConstantOverride("separation", 6);
         topBar.AddChild(topRow);
 
-        _titleLbl = MakeLabel("INDUSTRIAL EMPIRE 0.4", 13, "#E5C67B");
+        _titleLbl = MakeLabel("INDUSTRIAL EMPIRE 0.5", 13, "#E5C67B");
         _titleLbl.AutowrapMode = TextServer.AutowrapMode.Off;
         topRow.AddChild(_titleLbl);
 
         _btnModeBuild = MakeBtn("Construção M3", () => WorkspaceModeRequested?.Invoke(WorkspaceMode.M3Build));
         _btnModeTest = MakeBtn("▶ Teste ISC", () => WorkspaceModeRequested?.Invoke(WorkspaceMode.M3Test));
+        _btnOpenFbd = MakeBtn("Editor FBD", () => AutomationPanelRequested?.Invoke(0));
+        _btnOpenHmi = MakeBtn("Supervisório HMI", () => AutomationPanelRequested?.Invoke(1));
         _btnModeM2 = MakeBtn("Cenários M2", () => WorkspaceModeRequested?.Invoke(WorkspaceMode.M2Scenarios));
         _btnModeDemo = MakeBtn("Demo AIR", () => WorkspaceModeRequested?.Invoke(WorkspaceMode.M11Demo));
         topRow.AddChild(_btnModeBuild);
         topRow.AddChild(_btnModeTest);
+        topRow.AddChild(_btnOpenFbd);
+        topRow.AddChild(_btnOpenHmi);
         topRow.AddChild(_btnModeM2);
         topRow.AddChild(_btnModeDemo);
 
         topRow.AddChild(new VSeparator());
         _btnNewEmpty = MakeBtn("Novo Vazio", () => NewEmptyProjectRequested?.Invoke());
-        _btnShowcase = MakeBtn("Piloto M3", () => LoadShowcaseProjectRequested?.Invoke());
+        _btnShowcase = MakeBtn("Piloto M4", () => LoadAutomatedShowcaseRequested?.Invoke());
         _btnUndo = MakeBtn("Desfazer", () => UndoRequested?.Invoke());
         _btnRedo = MakeBtn("Refazer", () => RedoRequested?.Invoke());
         _btnSaveProj = MakeBtn("Salvar", () => SaveProjectRequested?.Invoke());

@@ -85,3 +85,29 @@ Automated 12-shot capture (`-- --m3-capture` at `1600×900`, Medium AIR preset) 
 ### Real Defects Caught & Fixed During M3 Visual QA (`OL-013`)
 8. **Missing non-LOD0 `MultiMesh` equipments (`PASS 1 CRITICAL -> PASS 2 FIXED`):** Pass 1 captures showed only LOD0 nodes rendering in `BuildProjectWorld`; root cause was swapped `sectorId`/`displayName` arguments in `EquipmentEntity` constructor inside `BuildManifestFromProject`. Fixed in `HybridWorldRenderer.cs` and verified across all 12 Pass 2 captures including `m3_12_multifacility_100eq_test.png`.
 9. **Vertical wrapping of inline `HBoxContainer` labels (`PASS 1 MAJOR -> PASS 2 FIXED`):** Inline labels (`Comparar:`, `Snap:`, `Elevação Y:`, `Tag/Nome:`, `Elev(m):`, `Yaw(°):`) wrapped letter-by-letter next to `ExpandFill` inputs. Disabled `AutowrapMode` on inline labels in `WorkspaceUiController.cs`, freeing vertical space so all Test Mode controls fit on screen without scrolling.
+
+---
+
+## M4 Visual QA Pass 2 — Automation & Control (`0.5.0`, `reports/visual_qa_m4/`)
+
+Captured at `1600×900` (`Medium`, Vulkan `forward_plus`, Intel Iris Xe) via `--m4-capture` + `1280×720` H.264 automation video via `--m4-auto-video-frames` + FFmpeg `9.0.2`:
+
+| Capture File | Verified M4 Scenario / Feature | Visual Status |
+| :--- | :--- | :---: |
+| `m4_01_plc_station_3d_catalog.png` | Virtual PLCs (`VC-100`, `VC-300`, `VC-500`) in catalog + 3D automated station with selected `CLP-101 VC-300` cabinet & inspector | **PASS** |
+| `m4_02_automated_3d_live_flow.png` | Live PLC + ISC co-simulation running in 3D AIR viewport with Flow overlay | **PASS** |
+| `m4_03_fbd_editor_online_monitor_ptbr.png` | Visual FBD Editor (`STR-01` + TON sequencing) with live Online Monitoring values (`75.60`, `19.40`, `ET 2.0/2.0s Q=1`, `TRUE`), unclipped pin labels, matched Tag Picker | **PASS** |
+| `m4_04_online_monitor_ton_timer_active.png` | Mid-timer Online Monitoring showing live TON `ET` progress (`Q=0`) before pump energization | **PASS** |
+| `m4_05_fbd_compiler_diagnostics_error.png` | Deliberate combinational cycle (`AND_CICLO` ↔ `NOT_CICLO`) + unknown tag (`eq.999.inexistente`) highlighted with red block borders + 3 clickable diagnostics + previous running program preserved | **PASS** |
+| `m4_06_pid_closed_loop_fbd_online.png` | Closed-loop FBD program running live online monitoring on automated station | **PASS** |
+| `m4_07_hmi_isa101_trends_and_overview.png` | ISA-101 High-Performance HMI dark-slate overview, multi-tag process trends, controller & equipment cards, zero alarms | **PASS** |
+| `m4_08_hmi_alarms_and_manual_override.png` | PLC transitioned to `STOP` (`[ActiveUnacked] PLC_STOPPED` alarm) + `XV-101` switched to `MAN`, live trend curves dropping to `0 kW` | **PASS** |
+| `m4_09_commissioning_forced_signal_banner.png` | Explicit amber Virtual Commissioning Banner, forced `tank.003.fill_pct = 95.0%` triggering `LEVEL_HIGH`, `PLC_STOPPED` transitioning to `[ClearedUnacked]` | **PASS** |
+| `m4_10_multi_unit_concurrent_plcs_hmi.png` | Multi-unit concurrent PLCs (`2 Hz` + `5 Hz`) operating simultaneously in ISA-101 HMI | **PASS** |
+| `m4_11_challenge_a07_evaluated_pass.png` | M4 Challenge `A07` evaluated live with all 4 quantitative PLC + ISC criteria `[OK]` | **PASS** |
+| `m4_12_fbd_editor_localized_en.png` | Full English localization of top bar, FBD block library, editor toolbar, and live online monitor | **PASS** |
+| `m4_automate_and_run.mp4` | 7.7 s (`1280×720`, 12 fps, 92 frames H.264) automated station startup -> FBD Online Monitor -> ISA-101 HMI Trends -> 3D Flow | **PASS** |
+
+### Real Defects Caught & Fixed During M4 Visual QA (`OL-015`)
+10. **Clipped right-side FBD output pin labels & Tag Picker pre-selection order (`PASS 1 MINOR -> PASS 2 FIXED`):** `CMD_RUN`/`CMD_SPD` clipped to `MD` in `FbdEditorCanvasControl.cs` (`28 px` label width -> widened to `64 px`), and `LoadSelectedControllerProgram` ran before `RefreshAvailableTagList()` in `AutomationWorkspacePanel.cs` leaving Tag Picker on `(nenhum)`. Fixed and verified crisp in Pass 2 (`m4_03`, `m4_12`).
+11. **Non-valve challenge project crash in capture step 8 + cycle diagram replacement (`PASS 1 MAJOR -> PASS 2 FIXED`):** `First()` on Valve in `A05` threw when capturing step 8, and `broken` program ID did not match `AssignedProgramId`. Fixed safely with `FirstOrDefault` + Pump fallback and matching `origProgId` so `m4_05` displays the red-bordered cycle directly on canvas.

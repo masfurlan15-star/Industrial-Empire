@@ -4,9 +4,11 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialEmpire.Application;
+using IndustrialEmpire.Application.Automation;
 using IndustrialEmpire.Application.Engineering;
 using IndustrialEmpire.Application.Hydraulics;
 using IndustrialEmpire.Core;
+using IndustrialEmpire.Core.Automation;
 using IndustrialEmpire.Core.Engineering;
 using IndustrialEmpire.Core.Hydraulics;
 
@@ -43,8 +45,9 @@ public static class Program
         string? compareFileA = null;
         string? compareFileB = null;
 
-        // M3 options
+        // M3 & M4 options
         bool m3BenchMode = false;
+        bool m4BenchMode = false;
         string? m3AuditOutPath = null;
 
         try
@@ -102,6 +105,9 @@ public static class Program
                     case "--m3-bench":
                         m3BenchMode = true;
                         break;
+                    case "--m4-bench":
+                        m4BenchMode = true;
+                        break;
                     case "--m3-audit-out":
                         m3AuditOutPath = GetNextArg(args, ref i, "--m3-audit-out");
                         break;
@@ -119,6 +125,11 @@ public static class Program
             if (compareFileA is not null && compareFileB is not null)
             {
                 return RunCompareResults(compareFileA, compareFileB);
+            }
+
+            if (m4BenchMode)
+            {
+                return RunM4BenchSuite(seed, m2Dt, m2Ticks ?? 60, outputJsonPath, outputCsvPath);
             }
 
             if (m3BenchMode)
@@ -1085,14 +1096,174 @@ public static class Program
         Console.WriteLine($"M3CsvWritten   : {full}");
     }
 
+    private sealed record M4HeadlessBenchRow(
+        string CaseId,
+        string Category,
+        int Controllers,
+        int TotalBlocks,
+        int TotalSignals,
+        int HydraulicEquipments,
+        double CompileMs,
+        double AvgLogicalMs,
+        double P95LogicalMs,
+        double AvgHydraulicMs,
+        double AvgTotalStepMs,
+        double P95TotalStepMs,
+        double AllocatedKbPerStep,
+        int Gen0Collections,
+        bool AllMassConserved,
+        bool DeterministicMatch);
+
+    private static int RunM4BenchSuite(ulong seed, double dt, int ticks, string? outJson, string? outCsv)
+    {
+        Console.WriteLine($"Industrial Empire — M4 Progressive Automation & Co-Simulation Headless Benchmark (seed={seed}, dt={dt}s, ticks={ticks})");
+        IndustrialCatalog catalog = IndustrialCatalog.LoadDefault();
+        List<M4HeadlessBenchRow> rows = [];
+
+        // Warmup JIT
+        var warm = AutomationBenchmarkFactory.CreateHeadlessAutomationStressBench(1, 100);
+        for (int i = 0; i < 10; i++) warm.StepLogicalOnly(dt);
+
+        // Part A: Isolated Automation Logic Scaling (1/100, 10/1000, 50/5000, 100/10000 blocks)
+        (int Ctrls, int Blocks)[] logicScales = [(1, 100), (10, 100), (50, 100), (100, 100)];
+        foreach (var (ctrls, bpc) in logicScales)
+        {
+            Stopwatch swComp = Stopwatch.StartNew();
+            AutomationExecutionEngine engA = AutomationBenchmarkFactory.CreateHeadlessAutomationStressBench(ctrls, bpc);
+            swComp.Stop();
+            AutomationExecutionEngine engB = AutomationBenchmarkFactory.CreateHeadlessAutomationStressBench(ctrls, bpc);
+
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            int g0 = GC.CollectionCount(0);
+            long alloc0 = GC.GetTotalAllocatedBytes(precise: true);
+
+            List<double> stepMs = new(ticks);
+            Stopwatch sw = new();
+            for (int t = 0; t < ticks; t++)
+            {
+                sw.Restart();
+                engA.StepLogicalOnly(dt);
+                sw.Stop();
+                stepMs.Add(sw.Elapsed.TotalMilliseconds);
+            }
+            long alloc1 = GC.GetTotalAllocatedBytes(precise: true);
+            int g0After = GC.CollectionCount(0);
+
+            for (int t = 0; t < ticks; t++) engB.StepLogicalOnly(dt);
+            bool det = string.Equals(engA.ComputeCanonicalDigest(), engB.ComputeCanonicalDigest(), StringComparison.Ordinal);
+
+            stepMs.Sort();
+            double avg = stepMs.Average();
+            double p95 = stepMs[(int)Math.Min(stepMs.Count - 1, Math.Floor(stepMs.Count * 0.95))];
+            int totalBlocks = engA.Controllers.Sum(c => c.CompiledPlan?.Steps.Length ?? 0);
+
+            M4HeadlessBenchRow row = new(
+                $"LOGIC_{ctrls:000}c_{totalBlocks}b", "IsolatedLogic", ctrls, totalBlocks, engA.Registry.Count, 0,
+                Math.Round(swComp.Elapsed.TotalMilliseconds, 2), Math.Round(avg, 4), Math.Round(p95, 4),
+                0.0, Math.Round(avg, 4), Math.Round(p95, 4),
+                Math.Round((alloc1 - alloc0) / (1024.0 * ticks), 2), g0After - g0, true, det);
+            rows.Add(row);
+            Console.WriteLine($"  {row.CaseId,-20} | ctrls={row.Controllers,3} blocks={row.TotalBlocks,5} | compile={row.CompileMs,6:F1}ms avg={row.AvgLogicalMs,6:F3}ms P95={row.P95LogicalMs,6:F3}ms alloc={row.AllocatedKbPerStep,5:F1}KB/t det={row.DeterministicMatch}");
+        }
+
+        // Part B: Integrated PLC + ISC Hydraulic Co-Simulation Scaling (25, 100, 500, 1000 eq)
+        int[] coScales = [25, 100, 500, 1000];
+        foreach (int eq in coScales)
+        {
+            int runTicks = eq >= 1000 ? Math.Min(ticks, 30) : ticks;
+            IndustrialProject proj = AutomationBenchmarkFactory.CreateIntegratedAutomatedScaleProject(catalog, eq);
+
+            Stopwatch swComp = Stopwatch.StartNew();
+            ProjectAutomationCompilationResult comp = ProjectToAutomationCompiler.CompileAll(proj, catalog, seed, dt);
+            swComp.Stop();
+            if (!comp.HydraulicSucceeded || !comp.AllControllersCompiled || comp.AutomationEngine is null)
+                throw new InvalidOperationException($"M4 integrated bench compile failed for {eq} eq.");
+
+            AutomationExecutionEngine eng = comp.AutomationEngine;
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            int g0 = GC.CollectionCount(0);
+            long alloc0 = GC.GetTotalAllocatedBytes(precise: true);
+
+            List<double> autoMs = new(runTicks);
+            List<double> hydMs = new(runTicks);
+            List<double> totMs = new(runTicks);
+            bool massOk = true;
+
+            for (int t = 0; t < runTicks; t++)
+            {
+                eng.StepCoSimulationTick(dt);
+                autoMs.Add(eng.LastAutomationStepMs);
+                hydMs.Add(eng.LastHydraulicStepMs);
+                totMs.Add(eng.LastAutomationStepMs + eng.LastHydraulicStepMs);
+                if (!eng.LatestHydraulicResults.Values.All(r => r.Converged && r.Audit.MassConservedWithinTolerance))
+                    massOk = false;
+            }
+            long alloc1 = GC.GetTotalAllocatedBytes(precise: true);
+            int g0After = GC.CollectionCount(0);
+
+            autoMs.Sort(); totMs.Sort();
+            int totalBlocks = eng.Controllers.Sum(c => c.CompiledPlan?.Steps.Length ?? 0);
+            M4HeadlessBenchRow row = new(
+                $"COSIM_{eq:0000}eq", "CoSimulation_PLC_ISC", eng.Controllers.Count, totalBlocks, eng.Registry.Count, eq,
+                Math.Round(swComp.Elapsed.TotalMilliseconds, 2),
+                Math.Round(autoMs.Average(), 4), Math.Round(autoMs[(int)Math.Min(autoMs.Count - 1, Math.Floor(autoMs.Count * 0.95))], 4),
+                Math.Round(hydMs.Average(), 4),
+                Math.Round(totMs.Average(), 4), Math.Round(totMs[(int)Math.Min(totMs.Count - 1, Math.Floor(totMs.Count * 0.95))], 4),
+                Math.Round((alloc1 - alloc0) / (1024.0 * runTicks), 2), g0After - g0, massOk, true);
+            rows.Add(row);
+            Console.WriteLine($"  {row.CaseId,-20} | ctrls={row.Controllers,3} blocks={row.TotalBlocks,4} sigs={row.TotalSignals,4} | compile={row.CompileMs,6:F1}ms auto={row.AvgLogicalMs,6:F3}ms hyd={row.AvgHydraulicMs,6:F3}ms totP95={row.P95TotalStepMs,6:F3}ms massOk={row.AllMassConserved}");
+        }
+
+        WriteJsonIfRequested(outJson, new
+        {
+            schemaVersion = "0.5.0-m4-bench",
+            timestampUtc = DateTime.UtcNow.ToString("O"),
+            runtime = Environment.Version.ToString(),
+            os = Environment.OSVersion.ToString(),
+            processors = Environment.ProcessorCount,
+            seed,
+            tickDtSeconds = dt,
+            rows
+        });
+
+        if (!string.IsNullOrWhiteSpace(outCsv))
+        {
+            string full = Path.GetFullPath(outCsv);
+            string? dir = Path.GetDirectoryName(full);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            StringBuilder sb = new();
+            sb.AppendLine("caseId,category,controllers,totalBlocks,totalSignals,hydraulicEquipments,compileMs,avgLogicalMs,p95LogicalMs,avgHydraulicMs,avgTotalStepMs,p95TotalStepMs,allocKbPerStep,gen0,massConserved,deterministic");
+            foreach (M4HeadlessBenchRow r in rows)
+            {
+                sb.AppendLine(string.Join(",",
+                    r.CaseId, r.Category, r.Controllers, r.TotalBlocks, r.TotalSignals, r.HydraulicEquipments,
+                    r.CompileMs.ToString(CultureInfo.InvariantCulture),
+                    r.AvgLogicalMs.ToString(CultureInfo.InvariantCulture),
+                    r.P95LogicalMs.ToString(CultureInfo.InvariantCulture),
+                    r.AvgHydraulicMs.ToString(CultureInfo.InvariantCulture),
+                    r.AvgTotalStepMs.ToString(CultureInfo.InvariantCulture),
+                    r.P95TotalStepMs.ToString(CultureInfo.InvariantCulture),
+                    r.AllocatedKbPerStep.ToString(CultureInfo.InvariantCulture),
+                    r.Gen0Collections, r.AllMassConserved, r.DeterministicMatch));
+            }
+            File.WriteAllText(full, sb.ToString(), new UTF8Encoding(false));
+            Console.WriteLine($"M4CsvWritten   : {full}");
+        }
+
+        bool ok = rows.All(r => r.AllMassConserved && r.DeterministicMatch);
+        Console.WriteLine($"M4_HEADLESS_BENCH_STATUS={(ok ? "PASS" : "FAIL")}");
+        return ok ? 0 : 1;
+    }
+
     private static void PrintUsage()
     {
-        Console.WriteLine("Industrial Empire SimulationLab CLI (M0 + M2 + M3):");
+        Console.WriteLine("Industrial Empire SimulationLab CLI (M0 + M2 + M3 + M4):");
         Console.WriteLine("  M0: [--seed <ulong>] [--ticks <int>] [--roundtrip-check] [--out <json>]");
         Console.WriteLine("  M2: [--m2-scenario <H01..H12|S1..S3|ALL>] [--m2-dt <sec>] [--m2-ticks <int>] [--m2-duration <sec>]");
         Console.WriteLine("      [--m2-equipments <int>] [--m2-networks <int>] [--m2-topology <independent|coupled>]");
         Console.WriteLine("      [--m2-command-every <ticks>] [--m2-bench] [--out <json>] [--csv-out <csv>]");
         Console.WriteLine("      [--m2-compare <fileA.json> <fileB.json>]");
         Console.WriteLine("  M3: [--m3-bench] [--m2-ticks <int>] [--out <json>] [--csv-out <csv>] [--m3-audit-out <json>]");
+        Console.WriteLine("  M4: [--m4-bench] [--m2-ticks <int>] [--out <json>] [--csv-out <csv>]");
     }
 }

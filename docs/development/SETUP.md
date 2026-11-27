@@ -74,5 +74,23 @@ dotnet run --project tools/simulation_lab/IndustrialEmpire.SimulationLab/Industr
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/run-m3-benchmarks.ps1
 ```
 
+### M4 Automation & Control Verification & Launch (`0.5.0`)
+```powershell
+# Full M0 + M1 + M1.1 + M2 + M3 + M4 verification gate (80 xUnit tests + SimulationLab + Visual QA + Benchmarks)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/verify-m4.ps1 -Configuration Release
+
+# Launch interactive M4 Workspace directly in Godot 4.7.2 .NET (use top bar: Piloto M4, ▶ Teste ISC, Editor FBD, Supervisório HMI)
+.tools\godot-dotnet\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe --path src/IndustrialEmpire.Game --resolution 1600x900
+
+# Run M4 progressive headless logic (102..10,200 blocks) + co-simulation (25..1,000 eq) benchmarks
+dotnet run --project tools/simulation_lab/IndustrialEmpire.SimulationLab/IndustrialEmpire.SimulationLab.csproj -c Release -- --m4-bench --out reports/benchmarks_m4/m4_headless_benchmarks.json --csv-out reports/benchmarks_m4/m4_headless_benchmarks.csv
+
+# Run integrated Godot M4 automated plant benchmarks (26 / 102 / 510 / 1,020 equipments with live PLCs + ISC)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/run-m4-benchmarks.ps1
+
+# Capture all 12 M4 Visual QA PNGs (1600x900)
+.tools\godot-dotnet\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe --path src/IndustrialEmpire.Game --resolution 1600x900 -- --m4-capture --out-dir reports/visual_qa_m4
+```
+
 ## Deferred Items (Not Installed Automatically)
 - **Godot 4.7.2 .NET Export Templates (`~1.15 GB`):** Remains deferred per user instruction; Windows standalone `.exe` export stays `BLOCKED` until authorized.

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using IndustrialEmpire.Core.Automation;
 using IndustrialEmpire.Core.Hydraulics;
 
 namespace IndustrialEmpire.Core.Engineering;
@@ -16,7 +17,8 @@ public enum PhysicalEquipmentRole
     Instrument = 7,
     Reservoir = 8,
     Consumer = 9,
-    PowerSource = 10
+    PowerSource = 10,
+    Controller = 11
 }
 
 public enum PortConnectionDirection
@@ -71,6 +73,22 @@ public sealed record CatalogPipeDefaults(double InnerDiameterM, double Roughness
 public sealed record CatalogInstrumentDefaults(InstrumentMeasurementKind Kind, string EngineeringUnit);
 public sealed record CatalogReservoirDefaults(double InitialHeadM, bool IsExternalSupply = true);
 public sealed record CatalogConsumerDefaults(double InitialRequestedDemandM3s, double MinPressurePa = 0.0, double RequiredPressurePa = 120_000.0, double PressureExponent = 0.5);
+public sealed record CatalogControllerDefaults(
+    string ModelCode,
+    int DigitalInputCapacity,
+    int DigitalOutputCapacity,
+    int AnalogInputCapacity,
+    int AnalogOutputCapacity,
+    double DefaultScanHz,
+    double MaxScanHz,
+    int MaxBlocks,
+    int MaxVariables,
+    IReadOnlyList<string> DefaultModules)
+{
+    public VirtualPlcHardwareSpec ToHardwareSpec() => new(
+        ModelCode, DigitalInputCapacity, DigitalOutputCapacity, AnalogInputCapacity, AnalogOutputCapacity,
+        DefaultScanHz, MaxScanHz, MaxBlocks, MaxVariables, DefaultModules);
+}
 
 public sealed record CatalogItemDefinition(
     string CatalogId,
@@ -101,7 +119,8 @@ public sealed record CatalogItemDefinition(
     CatalogPipeDefaults? PipeDefaults = null,
     CatalogInstrumentDefaults? InstrumentDefaults = null,
     CatalogReservoirDefaults? ReservoirDefaults = null,
-    CatalogConsumerDefaults? ConsumerDefaults = null)
+    CatalogConsumerDefaults? ConsumerDefaults = null,
+    CatalogControllerDefaults? ControllerDefaults = null)
 {
     public Vec3D BoundsCenterVec => BoundsCenterOffset.Length >= 3 ? new Vec3D(BoundsCenterOffset[0], BoundsCenterOffset[1], BoundsCenterOffset[2]) : Vec3D.Zero;
     public Vec3D VisualScaleVec => VisualScale.Length >= 3 ? new Vec3D(VisualScale[0], VisualScale[1], VisualScale[2]) : Vec3D.One;
@@ -339,6 +358,11 @@ public sealed class IndustrialCatalog
             else if (item.PhysicalRole == PhysicalEquipmentRole.Pipe)
             {
                 if (item.PipeDefaults is null || item.PipeDefaults.InnerDiameterM <= 0) errors.Add($"Pipe '{item.CatalogId}' missing valid pipeDefaults.");
+            }
+            else if (item.PhysicalRole == PhysicalEquipmentRole.Controller)
+            {
+                if (item.ControllerDefaults is null || item.ControllerDefaults.MaxBlocks <= 0 || item.ControllerDefaults.DefaultScanHz <= 0)
+                    errors.Add($"Controller '{item.CatalogId}' missing valid controllerDefaults.");
             }
 
             HashSet<string> portIds = new(StringComparer.Ordinal);

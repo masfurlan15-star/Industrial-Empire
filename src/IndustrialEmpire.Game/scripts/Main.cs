@@ -8,9 +8,11 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Godot;
 using IndustrialEmpire.Application;
+using IndustrialEmpire.Application.Automation;
 using IndustrialEmpire.Application.Engineering;
 using IndustrialEmpire.Application.Hydraulics;
 using IndustrialEmpire.Core;
+using IndustrialEmpire.Core.Automation;
 using IndustrialEmpire.Core.Engineering;
 using IndustrialEmpire.Core.Hydraulics;
 
@@ -96,6 +98,8 @@ public partial class Main : Control
         bool captureM2Mode = false;
         bool captureM3Mode = false;
         bool m3VideoFramesMode = false;
+        bool captureM4Mode = false;
+        bool m4VideoFramesMode = false;
         bool flyoverMode = false;
         string outDir = "";
         ulong seed = M0FixtureFactory.DefaultSeed;
@@ -144,6 +148,24 @@ public partial class Main : Control
                     break;
                 case "--m3-equipments" when i + 1 < userArgs.Length:
                     _benchM3Equipments = int.Parse(userArgs[++i], CultureInfo.InvariantCulture);
+                    break;
+                case "--m4-capture":
+                    captureM4Mode = true;
+                    _workspaceMode = WorkspaceMode.M3Build;
+                    break;
+                case "--m4-auto-video-frames":
+                    m4VideoFramesMode = true;
+                    _workspaceMode = WorkspaceMode.M3Build;
+                    break;
+                case "--m4-bench":
+                    _benchMode = true;
+                    _benchM3Mode = true;
+                    _benchM4Mode = true;
+                    _benchM2PhysicsMode = false;
+                    _workspaceMode = WorkspaceMode.M3Test;
+                    break;
+                case "--m4-equipments" when i + 1 < userArgs.Length:
+                    _benchM4Equipments = int.Parse(userArgs[++i], CultureInfo.InvariantCulture);
                     break;
                 case "--m11-flyover-frames":
                     flyoverMode = true;
@@ -211,12 +233,30 @@ public partial class Main : Control
 
         InitializeWorld();
         InitializeM3Workspace();
+        InitializeM4Automation();
 
-        if (_benchM3Mode)
+        if (_benchM4Mode)
+        {
+            StartM4IntegratedBenchmark();
+            swLoad.Stop();
+            _loadTimeMs = swLoad.Elapsed.TotalMilliseconds;
+            return;
+        }
+        else if (_benchM3Mode)
         {
             StartM3IntegratedBenchmark();
             swLoad.Stop();
             _loadTimeMs = swLoad.Elapsed.TotalMilliseconds;
+            return;
+        }
+        else if (captureM4Mode)
+        {
+            _ = RunM4VisualQaCapturesAsync(outDir);
+            return;
+        }
+        else if (m4VideoFramesMode)
+        {
+            _ = RunM4AutoVideoFramesAsync(outDir);
             return;
         }
         else if (captureM3Mode)
@@ -918,13 +958,35 @@ public partial class Main : Control
     {
         if (_worldRoot is null) return;
 
+        _profFrameSolverMs = 0.0;
+        _profFrameVisualSyncMs = 0.0;
+        _profFrameBomMs = 0.0;
+        _profFramePfdMs = 0.0;
+        _profFrameAssistantMs = 0.0;
+        _profFrameUiMs = 0.0;
+        _profFrameLodMs = 0.0;
+        int gc0BeforeFrame = GC.CollectionCount(0);
+
         _hybridRenderer.UpdateAnimations(delta, _demoAnimationEnabled);
 
         _lodEvalTimer += delta;
         if (_lodEvalTimer >= 0.10)
         {
             _lodEvalTimer = 0.0;
+            Stopwatch swLod = Stopwatch.StartNew();
             _hybridRenderer.EvaluateAndApplyLods(_cameraController.Camera, forceFullRebuild: false);
+            swLod.Stop();
+            _profFrameLodMs = swLod.Elapsed.TotalMilliseconds;
+            if (_benchMode && _benchWarmupDone) _profLodSamples.Add(_profFrameLodMs);
+        }
+        else
+        {
+            double drainMs = _hybridRenderer.DrainOnePendingDirtySector();
+            if (drainMs > 0.0)
+            {
+                _profFrameLodMs += drainMs;
+                if (_benchMode && _benchWarmupDone) _profLodSamples.Add(drainMs);
+            }
         }
 
         if (IsM3WorkspaceActive)
@@ -974,7 +1036,7 @@ public partial class Main : Control
 
         if (_benchMode)
         {
-            UpdateBenchmarkStep(delta);
+            UpdateBenchmarkStep(delta, GC.CollectionCount(0) - gc0BeforeFrame);
         }
 
         _telemetryTimer += delta;
@@ -1000,7 +1062,7 @@ public partial class Main : Control
         _ui.UpdateTelemetry(fps, ftMs, drawCalls, primitives, ramMb, vramMb, GetActiveRendererName(), vpSize, stats);
     }
 
-    private void UpdateBenchmarkStep(double delta)
+    private void UpdateBenchmarkStep(double delta, int frameGc0Delta = 0)
     {
         _benchElapsed += delta;
         if (!_benchWarmupDone)
@@ -1012,12 +1074,40 @@ public partial class Main : Control
                 _benchFrameTimesMs.Clear();
                 _benchStateDriverSamplesMs.Clear();
                 _benchVisualSyncSamplesMs.Clear();
+                _profSolverSamples.Clear();
+                _profVisualSyncSamples.Clear();
+                _profBomSamples.Clear();
+                _profPfdSamples.Clear();
+                _profAssistantSamples.Clear();
+                _profUiSamples.Clear();
+                _profLodSamples.Clear();
+                _profWorstFrames.Clear();
+                _profGc0Start = GC.CollectionCount(0);
+                _profGc1Start = GC.CollectionCount(1);
+                _profGc2Start = GC.CollectionCount(2);
+                _profAllocStartBytes = GC.GetTotalAllocatedBytes(precise: false);
             }
             return;
         }
 
         double ftMs = delta * 1000.0;
-        if (ftMs > 0.01 && ftMs < 10000.0) _benchFrameTimesMs.Add(ftMs);
+        if (ftMs > 0.01 && ftMs < 10000.0)
+        {
+            _benchFrameTimesMs.Add(ftMs);
+            if (_benchM3Mode && ftMs > 30.0)
+            {
+                _profWorstFrames.Add((
+                    Math.Round(ftMs, 2),
+                    Math.Round(_profFrameSolverMs, 2),
+                    Math.Round(_profFrameVisualSyncMs, 2),
+                    Math.Round(_profFrameBomMs, 2),
+                    Math.Round(_profFramePfdMs, 2),
+                    Math.Round(_profFrameAssistantMs, 2),
+                    Math.Round(_profFrameUiMs, 2),
+                    Math.Round(_profFrameLodMs, 2),
+                    frameGc0Delta));
+            }
+        }
 
         if (_benchFrameTimesMs.Count % 20 == 1)
         {
@@ -1069,7 +1159,11 @@ public partial class Main : Control
             gpuAdapter = RenderingServer.GetVideoAdapterName(),
             rendererMethod = GetActiveRendererName(),
             physicsActive = _benchM2PhysicsMode || _benchM3Mode,
-            scenario = _benchM3Mode ? $"M3_Project_{_benchM3Equipments}eq" : (_benchM2PhysicsMode ? _activeHydScenario.ToString() : _activeScenario.ToString()),
+            automationActive = _benchM4Mode,
+            scenario = _benchM4Mode ? $"M4_Automated_{_benchM4Equipments}eq" : (_benchM3Mode ? $"M3_Project_{_benchM3Equipments}eq" : (_benchM2PhysicsMode ? _activeHydScenario.ToString() : _activeScenario.ToString())),
+            controllersCount = _m4Engine?.Controllers.Count ?? 0,
+            registeredSignals = _m4Engine?.Registry.Count ?? 0,
+            logicalScansExecuted = _m4Engine?.TotalLogicalScansExecuted ?? 0,
             renderMode = _activeRenderMode.ToString(),
             qualityPreset = _activeQuality.ToString(),
             cameraMode = _benchCameraMode,
@@ -1108,6 +1202,33 @@ public partial class Main : Control
             activeMultiMeshBatches = stats.ActiveMultiMeshBatches,
             avgStateDriverMs = Math.Round(_benchStateDriverSamplesMs.Count > 0 ? _benchStateDriverSamplesMs.Average() : 0.0, 3),
             avgVisualSyncMs = Math.Round(_benchVisualSyncSamplesMs.Count > 0 ? _benchVisualSyncSamplesMs.Average() : 0.0, 3),
+            profileBreakdown = new
+            {
+                solverAvgMs = Math.Round(_profSolverSamples.Count > 0 ? _profSolverSamples.Average() : 0.0, 3),
+                solverMaxMs = Math.Round(_profSolverSamples.Count > 0 ? _profSolverSamples.Max() : 0.0, 3),
+                visualSyncAvgMs = Math.Round(_profVisualSyncSamples.Count > 0 ? _profVisualSyncSamples.Average() : 0.0, 3),
+                visualSyncMaxMs = Math.Round(_profVisualSyncSamples.Count > 0 ? _profVisualSyncSamples.Max() : 0.0, 3),
+                bomAvgMs = Math.Round(_profBomSamples.Count > 0 ? _profBomSamples.Average() : 0.0, 3),
+                bomMaxMs = Math.Round(_profBomSamples.Count > 0 ? _profBomSamples.Max() : 0.0, 3),
+                pfdAvgMs = Math.Round(_profPfdSamples.Count > 0 ? _profPfdSamples.Average() : 0.0, 3),
+                pfdMaxMs = Math.Round(_profPfdSamples.Count > 0 ? _profPfdSamples.Max() : 0.0, 3),
+                assistantAvgMs = Math.Round(_profAssistantSamples.Count > 0 ? _profAssistantSamples.Average() : 0.0, 3),
+                assistantMaxMs = Math.Round(_profAssistantSamples.Count > 0 ? _profAssistantSamples.Max() : 0.0, 3),
+                uiUpdateAvgMs = Math.Round(_profUiSamples.Count > 0 ? _profUiSamples.Average() : 0.0, 3),
+                uiUpdateMaxMs = Math.Round(_profUiSamples.Count > 0 ? _profUiSamples.Max() : 0.0, 3),
+                lodEvalAvgMs = Math.Round(_profLodSamples.Count > 0 ? _profLodSamples.Average() : 0.0, 3),
+                lodEvalMaxMs = Math.Round(_profLodSamples.Count > 0 ? _profLodSamples.Max() : 0.0, 3),
+                gcGen0 = GC.CollectionCount(0) - _profGc0Start,
+                gcGen1 = GC.CollectionCount(1) - _profGc1Start,
+                gcGen2 = GC.CollectionCount(2) - _profGc2Start,
+                allocatedMbTotal = Math.Round((GC.GetTotalAllocatedBytes(precise: false) - _profAllocStartBytes) / (1024.0 * 1024.0), 2),
+                topSpikeFrames = _profWorstFrames.OrderByDescending(x => x.FrameMs).Take(8).Select(x => new
+                {
+                    frameMs = x.FrameMs, solverMs = x.SolverMs, syncMs = x.SyncMs,
+                    bomMs = x.BomMs, pfdMs = x.PfdMs, assistMs = x.AssistMs,
+                    uiMs = x.UiMs, lodMs = x.LodMs, gc0 = x.Gc0
+                }).ToList()
+            },
             staticRamMb = Math.Round(_benchPeakStaticRamMb, 2),
             videoMemMb = Math.Round(_benchPeakVideoMemMb, 2),
             processWorkingSetMb = Math.Round(System.Environment.WorkingSet / (1024.0 * 1024.0), 2)
@@ -1318,7 +1439,17 @@ public partial class Main : Control
         ProjectCompilationResult m3Comp = ProjectToHydraulicCompiler.Compile(m3Proj, m3Cat);
         bool m3Ok = m3Comp.Succeeded && m3Comp.Engine is not null && m3Comp.Engine.StepTicks(5).Values.All(x => x.Converged && x.Audit.MassConservedWithinTolerance);
 
-        bool passed = step.Succeeded && summary.InvariantsValid && digestOk && m2Ok && m3Ok;
+        IndustrialProject m4Proj = AutomationBenchmarkFactory.CreateAutomatedShowcaseProject(m3Cat);
+        ProjectAutomationCompilationResult m4Comp = ProjectToAutomationCompiler.CompileAll(m4Proj, m3Cat);
+        bool m4Ok = m4Comp.HydraulicSucceeded && m4Comp.AllControllersCompiled && m4Comp.AutomationEngine is not null;
+        if (m4Ok)
+        {
+            for (int t = 0; t < 10; t++) m4Comp.AutomationEngine!.StepCoSimulationTick();
+            m4Ok = m4Comp.AutomationEngine!.Controllers[0].ExecutedScans >= 25
+                   && m4Comp.AutomationEngine.LatestHydraulicResults.Values.All(x => x.Converged && x.Audit.MassConservedWithinTolerance);
+        }
+
+        bool passed = step.Succeeded && summary.InvariantsValid && digestOk && m2Ok && m3Ok && m4Ok;
 
         GD.Print($"GODOT_SMOKE_ENGINE={Engine.GetVersionInfo()["string"]}");
         GD.Print($"GODOT_SMOKE_TICK={summary.Tick}");
@@ -1326,6 +1457,7 @@ public partial class Main : Control
         GD.Print($"GODOT_SMOKE_DIGEST={summary.CanonicalDigest}");
         GD.Print($"GODOT_SMOKE_M2_HYDRAULICS={m2Ok} (Q={r04.Links[1].FlowRateM3s:F4}m3s err={r04.Audit.CumulativeMassBalanceErrorM3:E2})");
         GD.Print($"GODOT_SMOKE_M3_WORKSPACE={m3Ok} (items={m3Cat.Items.Count} eq={m3Proj.Equipments.Count} conn={m3Proj.Connections.Count})");
+        GD.Print($"GODOT_SMOKE_M4_AUTOMATION={m4Ok} (plcs={m4Comp.AutomationEngine?.Controllers.Count ?? 0} scans={m4Comp.AutomationEngine?.TotalLogicalScansExecuted ?? 0} sigs={m4Comp.AutomationEngine?.Registry.Count ?? 0})");
         GD.Print($"GODOT_SMOKE_STATUS={(passed ? "PASS" : "FAIL")}");
         GetTree().CallDeferred(SceneTree.MethodName.Quit, passed ? 0 : 1);
     }

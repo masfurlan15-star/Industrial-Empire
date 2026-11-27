@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.0-m4] - 2026-11-27 — M4 Automation & Control (Candidate for Human Review)
+
+### Added
+- **Formal M3 Human Approval Governance (`DEC-017`):** Created `docs/decisions/M3_HUMAN_APPROVAL.md` anchored to preserved `v0.4.0-m3-candidate` (`350abab` / `c9da0ac`) without altering any historical reports, tags, or backups.
+- **Pure `.NET 8` Automation & Control Core (`src/IndustrialEmpire.Core/Automation/`):**
+  - `AutomationTypesAndSignals.cs`: Typed signal model (`Bool`, `Int`, `Real`), explicit signal quality (`Good`, `Uncertain`, `BadDisconnected`, `BadSensorFault`, `BadOverflow`, `ForcedTest`), `NaN`/`Inf` overflow protection, `VirtualPlcHardwareSpec`, slot-indexed `SignalRegistry` (zero-allocation O(1) scans + commissioning force overrides with auto-clear), and `ActuatorArbitrationRecord`.
+  - `FunctionBlockLibraryAndProgram.cs`: **36 Function Blocks** across **10 categories** (`ConstBool/Int/Real`, `TagRead/Write`, `AND/OR/NOT/XOR`, `GT/GE/LT/LE/EQ/NE`, `ADD/SUB/MUL/DIV/MIN/MAX/ABS/LIMIT`, `SR/RS/R_TRIG/F_TRIG/Z_DELAY`, `TON/TOF/TP`, `CTU/CTD`, `SCALE/SEL/HYST`, `DRV_PUMP/DRV_VALVE`, `CTRL_ONOFF`, and `PID` discrete with clamping anti-windup, derivative-on-PV, and bumpless Manual↔Auto transfer).
+  - `FbdProgramCompiler.cs`: Static validator & flat compiler rejecting combinational cycles, type mismatches, unknown tags, read-only output writes, concurrent writers, and PLC I/O or block capacity overflows while permitting stateful feedback via `PreviousValueSlots`; includes 150-step `TransactionalFbdEditor` Undo/Redo and safe online edit promotion (failed draft preserves previous working program).
+  - `AutomationExecutionEngine.cs`: Deterministic multi-PLC multi-frequency 8-phase co-simulation engine (FPS-independent & LOD-independent), Manual/Auto/Multi-PLC/BadQuality arbitration, `AutomationAlarmManager` (`ActiveUnacked`/`ActiveAcked`/`ClearedUnacked`/`Normalized`, deduplication, bounded 250-entry history), bounded trend ring buffers, and full `AutomationEngineSnapshot` + SHA-256 canonical digest.
+- **Virtual PLC Catalog Family, Assisted Strategies, Templates & Challenges (`content/equipment/`, `src/IndustrialEmpire.Application/Automation/`):**
+  - Added 3 fictional PLCs (*Vetor Automação* `VC-100`, `VC-300`, `VC-500`) to `industrial_catalog_v1.json` (`29` items total, `catalogRevision: "1.1.0"`), counted in BOM with zero LOD duplication, with `BROKEN_AUTOMATION_TAG_REF` & `ORPHAN_AUTOMATION_PROGRAM` diagnostics in `EngineeringAssistant`.
+  - `ProjectJsonStore.cs`: Versioned M4 editable project (`0.5.0-m4-project`), M4 execution snapshot (`0.5.0-m4-automation-snapshot`, bit-identical mid-timer continuation), FBD template save/load (`0.5.0-m4-fbd`), and unified `LoadAnyCompatible` supporting M0, M2, M3, and M4 files.
+  - `AutomationStrategiesAndLibrary.cs`: 6 assisted strategies (`STR-01`–`STR-06`) generating genuine editable FBD programs + reusable `FbdProgramTemplate` library with strict tag remapping.
+  - `AutomationChallenges.cs` & `AutomationBenchmarkFactory.cs`: 7 open-ended Automation Challenges (`A01`–`A07`) validated against real PLC + ISC physics, plus progressive headless (`102`–`10,200` blocks, `25`–`1,000` eq) and integrated Godot benchmarks (`SimulationLab --m4-bench`, `run-m4-benchmarks.ps1`).
+- **Godot Visual FBD Editor, Online Monitoring & ISA-101 HMI (`src/IndustrialEmpire.Game/scripts/`):**
+  - Created `FbdEditorCanvasControl.cs`, `HmiTrendChartControl.cs`, `AutomationWorkspacePanel.cs`, and `Main.M4Automation.cs`: interactive node-based FBD editor with live online monitoring badges, ISA-101 muted High-Performance HMI with trends/alarms/Manual-Auto/Controller RUN-STOP-FAULT, explicit Virtual Commissioning warning banner with auto-clear on exit, PT-BR/EN localization, `--m4-capture` (`12` `1600×900` PNGs), and `--m4-auto-video-frames` + FFmpeg `m4_automate_and_run.mp4`.
+- **Tests, Verification, Docs, Skills & Report:** Added `AutomationCoreTests.cs` (`6` unit tests) & `M4AutomationControlTests.cs` (`6` integration tests -> **`80/80` xUnit tests PASS**), `verify-m4.ps1`, `AUTOMATION_CONTROL_ARCHITECTURE.md`, `ADR-007`, `OL-014`/`OL-015`, `.agents/skills/automation-control-qa/SKILL.md`, and `reports/M4_AUTOMATION_CONTROL_REPORT.md`.
+
+### Changed
+- **M3/M4 Frame-Stability Optimization (`ADR-007`, `OL-014`):** Profiled and eliminated per-tick `O(N²)` `EngineeringAssistant` overlap checks (`42.36 ms`), hidden-tab UI destruction (`13.92 ms`), per-tick 500-entry dictionary allocations, and unamortized dirty `MultiMesh` sector rebuilds (`44.47 ms`). Improved `500 eq / 720p Medium` `1% low` from **`9.90 FPS` -> `22.02 FPS`** (`+122%`, `P95: 73.91 ms -> 29.22 ms`) and achieved **`26.97 FPS` 1% low** on automated `510 eq + 10 PLCs` (and **`31.25 FPS` 1% low** on `1,020 eq + 20 PLCs` Low) without compromising physics or visuals.
+
 ## [0.4.0-m3] - 2026-11-27 — M3 Engineering Workspace (Candidate for Human Review)
 
 ### Added

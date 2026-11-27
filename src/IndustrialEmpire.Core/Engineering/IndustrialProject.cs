@@ -1,9 +1,18 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using IndustrialEmpire.Core.Automation;
 using IndustrialEmpire.Core.Hydraulics;
 
 namespace IndustrialEmpire.Core.Engineering;
+
+public sealed record ControllerProjectConfig(
+    string ControllerEquipmentId,
+    double ScanHz = 2.0,
+    PlcRunState InitialRunState = PlcRunState.Run,
+    ControlOperationMode InitialMode = ControlOperationMode.Auto,
+    OutputStopPolicy StopPolicy = OutputStopPolicy.SafeFallback,
+    string? AssignedProgramId = null);
 
 public sealed record Vec2D(double X, double Y)
 {
@@ -188,10 +197,13 @@ public sealed record ProjectViewSettings(
 public sealed class IndustrialProject
 {
     public const string CurrentSchemaVersion = "0.4.0-m3-project";
+    public const string M4SchemaVersion = "0.5.0-m4-project";
 
     private readonly List<FacilityUnit> _facilities = [];
     private readonly List<ProjectEquipment> _equipments = [];
     private readonly List<ProjectConnection> _connections = [];
+    private readonly List<FbdProgramDefinition> _programs = [];
+    private readonly Dictionary<string, ControllerProjectConfig> _controllerConfigs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ProjectEquipment> _equipById = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ProjectConnection> _connById = new(StringComparer.Ordinal);
 
@@ -211,6 +223,42 @@ public sealed class IndustrialProject
     public IReadOnlyList<FacilityUnit> Facilities => _facilities;
     public IReadOnlyList<ProjectEquipment> Equipments => _equipments;
     public IReadOnlyList<ProjectConnection> Connections => _connections;
+    public IReadOnlyList<FbdProgramDefinition> Programs => _programs;
+    public IReadOnlyDictionary<string, ControllerProjectConfig> ControllerConfigs => _controllerConfigs;
+
+    public void AddOrReplaceProgram(FbdProgramDefinition program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        int idx = _programs.FindIndex(p => string.Equals(p.ProgramId, program.ProgramId, StringComparison.Ordinal));
+        if (idx >= 0) _programs[idx] = program;
+        else _programs.Add(program);
+        BumpTopologyRevision();
+    }
+
+    public bool RemoveProgram(string programId)
+    {
+        int removed = _programs.RemoveAll(p => string.Equals(p.ProgramId, programId, StringComparison.Ordinal));
+        if (removed > 0) BumpTopologyRevision();
+        return removed > 0;
+    }
+
+    public FbdProgramDefinition? FindProgramForController(string controllerEquipmentId)
+    {
+        if (_controllerConfigs.TryGetValue(controllerEquipmentId, out ControllerProjectConfig? cfg)
+            && !string.IsNullOrWhiteSpace(cfg.AssignedProgramId))
+        {
+            FbdProgramDefinition? assigned = _programs.FirstOrDefault(p => string.Equals(p.ProgramId, cfg.AssignedProgramId, StringComparison.Ordinal));
+            if (assigned is not null) return assigned;
+        }
+        return _programs.FirstOrDefault(p => string.Equals(p.BoundControllerId, controllerEquipmentId, StringComparison.Ordinal));
+    }
+
+    public void SetControllerConfig(ControllerProjectConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        _controllerConfigs[config.ControllerEquipmentId] = config;
+        BumpTopologyRevision();
+    }
 
     public IndustrialProject(
         StableId projectId,
@@ -366,6 +414,8 @@ public sealed class IndustrialProject
         foreach (FacilityUnit f in _facilities) copy.AddFacilityInternal(f with { });
         foreach (ProjectEquipment eq in _equipments) copy.AddEquipmentInternal(eq.DeepClone());
         foreach (ProjectConnection c in _connections) copy.AddConnectionInternal(c.DeepClone());
+        foreach (FbdProgramDefinition pr in _programs) copy._programs.Add(pr.DeepClone());
+        foreach (var kv in _controllerConfigs) copy._controllerConfigs[kv.Key] = kv.Value with { };
         return copy;
     }
 
