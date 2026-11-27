@@ -6,8 +6,8 @@
 - **Agente Principal / Modelo Efetivo:** Google Antigravity — Gemini 4 Neon (High)
 - **Hardware de Referência Real:** Windows 11 Pro 64-bit (`10.0.26300`), Intel Core i5-1135G7 (4C/8T @ 2.40 GHz), ~7.74 GiB RAM utilizável, Intel Iris Xe Graphics (Vulkan `1.4.323`, driver `32.0.101.7088`, `1920×1080 @ 60 Hz`), `C:\` ~126 GB livres
 - **Baseline Preservado:** M0 (`a106eca`), M1 (`9ecdffc`, tag `v0.2.0-m1-candidate`, backup `backups/IndustrialEmpire_M1_0.2.0_backup.zip` intactos)
-- **Checkpoint M1.1:** `PENDING_COMMIT` (tag `v0.2.1-m1.1-candidate`)
-- **Backup Limpo M1.1:** `backups/IndustrialEmpire_M1_1_0.2.1_backup.zip` (`PENDING_SHA256`)
+- **Checkpoint M1.1:** `7abb46b` (`7abb46bb168c57e23761c9f7257d674aa69e4668`) / tag `v0.2.1-m1.1-candidate`
+- **Backup Limpo M1.1:** `backups/IndustrialEmpire_M1_1_0.2.1_backup.zip` (`87.58 MB`, SHA-256 `a1e803c46bcde5a1b70f6526a17257a2c86820fd486b11c5b6470ea2447fb407`)
 
 ---
 
@@ -186,10 +186,10 @@ Registrados em `docs/development/OPERATIONAL_LEARNING.md`:
 ## 9. Checkpoint Git, Backup e Restauração
 
 - **Branch local:** `main` (sem remotos configurados).
-- **Tags preservadas:** `v0.2.0-m1-candidate` (`9ecdffc`) intacta + nova tag `v0.2.1-m1.1-candidate` (`PENDING_COMMIT`).
+- **Tags preservadas:** `v0.2.0-m1-candidate` (`9ecdffc`) intacta + nova tag `v0.2.1-m1.1-candidate` (apontando para a finalização de `7abb46b`).
 - **Backups limpos em `backups/` (excluem `.tools/`, `.godot/`, `bin/`, `obj/`, `backups/`):**
-  - M1 (`0.2.0`, preservado): `backups/IndustrialEmpire_M1_0.2.0_backup.zip` (`SHA-256: ac6bb13fd752e1740748e292370bb3184ad9a61e47b6895b7d9f103435dbc12a`)
-  - M1.1 (`0.2.1`, novo): `backups/IndustrialEmpire_M1_1_0.2.1_backup.zip` (`SHA-256: PENDING_SHA256`)
+  - M1 (`0.2.0`, preservado): `backups/IndustrialEmpire_M1_0.2.0_backup.zip` (`49.6 MB`, `SHA-256: ac6bb13fd752e1740748e292370bb3184ad9a61e47b6895b7d9f103435dbc12a`)
+  - M1.1 (`0.2.1`, novo): `backups/IndustrialEmpire_M1_1_0.2.1_backup.zip` (`87.58 MB`, `SHA-256: a1e803c46bcde5a1b70f6526a17257a2c86820fd486b11c5b6470ea2447fb407`)
 - **Restauração segura:** Extrair o `.zip` em pasta limpa (ou usar `git checkout v0.2.1-m1.1-candidate`), garantir `.tools/godot-dotnet/` e `.tools/blender/` conforme `docs/development/SETUP.md`, e executar `powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/verify-m1.1.ps1`.
 
 ---
