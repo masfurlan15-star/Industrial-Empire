@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0-m3] - 2026-11-27 — M3 Engineering Workspace (Candidate for Human Review)
+
+### Added
+- **Formal M2 Human Approval Governance (`DEC-016`):** Created `docs/decisions/M2_HUMAN_APPROVAL.md` anchored to preserved `v0.3.0-m2-candidate` (`d9b10ee`) without altering any historical reports, tags, or backups.
+- **Data-Driven Fictional Industrial Catalog (`content/equipment/industrial_catalog_v1.json`, `IndustrialCatalog.cs`):** Schema-validated (`0.4.0-m3-catalog`) catalog with **26** commercial items across *Storage*, *RotatingEquipment*, *Electrical*, *Valves*, *Piping*, *Fittings*, *Instrumentation*, *Boundaries*, and *Structures*, featuring original fictional manufacturers, dimensions, DN/ports, solver influence (PT/EN), reference credits, lead times, and explicit non-certified disclaimer.
+- **Single-Source-of-Truth Core Project Model & Orthogonal 3D Pipe Router (`IndustrialProject.cs`, `TransactionalProjectEditor.cs`, `DerivedEngineeringArtifacts.cs`):**
+  - `IndustrialProject` (`0.4.0-m3-project`) unifying facilities, placed equipments (`StableId`, 3D `SpatialTransform`, editable `EquipmentParameterOverrides`, decoupled `FlowsheetPosition2D`), routed connections, and `TopologyRevision` vs `VisualOnlyRevision`.
+  - `PortCompatibilityAndRouter`: deterministic port compatibility validation (network, direction, occupied flange, auto-reducer on DN mismatch) and orthogonal 3D Manhattan routing with 0.45 m flange departure stubs feeding real pipe length & elbow/reducer minor losses directly into M2 ISC without double-counting elevation.
+  - `TransactionalProjectEditor`: 10 atomic Command Pattern operations with 200-step Undo/Redo (including cascade removal of dependent connections, automatic pipe re-routing, and strict SI bounds validation).
+  - `ProjectToHydraulicCompiler`, `BomGenerator` (exact logical count + procedural pipe meters + derived elbows/flanges/reducers, zero LOD duplication, RFC-4180 CSV export), `ProcessFlowsheetDeriver` (2D PFD decoupled from 3D), and `EngineeringAssistant` (static topological vs live ISC physics diagnostics).
+- **Persistence Separation, 5 Open-Ended Challenges & Progressive M3 Benchmarks (`src/IndustrialEmpire.Application/Engineering/`):**
+  - `ProjectJsonStore.cs`: atomic `.ieproj.json` editable project save/load with `.bak` rotation strictly separated from runtime physics execution snapshots (`.iesim.json`), plus unified compatibility loader covering M0 (`0.1.0`), M2 (`0.2.0`), and M3 (`0.4.0`).
+  - `EngineeringChallenges.cs`: 5 open-ended Engineering Challenges (`C01`–`C05`) with optional starter sites and real ISC physical evaluators.
+  - `ProjectBenchmarkFactory.cs` & `SimulationLab --m3-bench`: progressive headless M3 editing + physics benchmarks (`25`–`2,500` eq) + complementary M2 quantitative power/headloss/energy audit (`H01`–`H12`).
+- **3D Engineering Workspace & Localized PT-BR/EN UI in Godot (`src/IndustrialEmpire.Game/scripts/`):**
+  - Extended `HybridWorldRenderer.cs` with `BuildProjectWorld`, snap grid, 3D routed pipe cylinders/elbows (batched via MultiMesh at scale), port markers, translucent placement ghost, and live ISC hydraulic sync on player-built plants.
+  - Created `FlowsheetCanvasControl.cs`, `WorkspaceUiController.cs`, and `Main.M3Workspace.cs` delivering seamless **Build Mode** ↔ **Test Mode**, 1-click access to M2 `H01–H12` and M1.1 AIR Demo, `--m3-capture` (12 Visual QA PNGs), `--m3-build-video-frames` + FFmpeg `m3_build_to_simulate.mp4`, and `--m3-bench` (`25`, `100`, `500` eq).
+- **Tests, Automation, Skills, Docs & Report:** Added `EngineeringCoreTests.cs` (`6` unit tests) & `M3EngineeringWorkspaceTests.cs` (`6` integration tests -> **`68/68` xUnit tests PASS**), `verify-m3.ps1`, `run-m3-benchmarks.ps1`, `ENGINEERING_WORKSPACE_ARCHITECTURE.md`, `ADR-006`, `OL-012`/`OL-013`, `.agents/skills/engineering-workspace-qa/SKILL.md`, and `reports/M3_ENGINEERING_WORKSPACE_REPORT.md`.
+
 ## [0.3.0-m2] - 2026-11-27 — M2 Industrial Simulation Core (Hydraulic Engine + AIR Live Integration)
 
 ### Added

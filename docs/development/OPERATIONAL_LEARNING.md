@@ -122,3 +122,18 @@ Evidence-based engineering lessons derived strictly from real failures, proven r
 - **Fix Applied:** Enforced $C^1$ slope continuity across $Q = 0$ on centrifugal pumps (`deriv >= 1.0` matching the negative-flow continuation slope in `HydraulicModel.cs` and `GlobalGradientHydraulicSolver.cs`) and added a **PDA band-crossing safeguard** that clips any step attempting to leap completely across $[H_{\min}, H_{\text{req}}]$ so the consumer lands at the band midpoint where $\frac{\partial q}{\partial H} > 0$ activates quadratic convergence.
 - **Prevention Mechanism:** `M2HydraulicScenariosTests.H06_ValveThrottleIsMonotoneAndFullShutoffHandlesDeadHeadAndPowerLossCleanly` and `H07` low-head PDA test.
 - **Reusable Rule:** Every piecewise-defined hydraulic curve (pumps at $Q=0$, Wagner PDA consumers, check valves) must guarantee $C^1$ derivative continuity at zero flow and prevent Newton steps from skipping completely across finite active transition bands.
+
+---
+
+### OL-012 — Signal-Only Instruments Must Not Spawn Empty Water Connected Components (M3 0.4.0)
+- **Context:** Running `M3EngineeringWorkspaceTests.ShowcaseProject_CompilesSimulatesConservesMass_AndUpdatesFlowsheetLive` after implementing `ProjectToHydraulicCompiler.Compile`.
+- **Root Cause:** `IsHydraulicRole` originally included `PhysicalEquipmentRole.Instrument` unconditionally, causing `VLT-05` (`TankLevelM`, signal-only port, zero water ports) to form an isolated 1-equipment component with `0` hydraulic nodes, failing `ValidateTopology()`.
+- **Verified Fix:** Restricted `IsHydraulicRole` for `Instrument` to items with at least one `PortNetworkType.Water` port (`VPT-10B`, `VFM-150`); signal-only instruments bind cleanly to their target tank network via `signalConns`.
+- **Automated Prevention:** Covered by `M3EngineeringWorkspaceTests.ShowcaseProject_CompilesSimulatesConservesMass_AndUpdatesFlowsheetLive` (68/68 tests PASS).
+- **Reusable Rule:** Multi-domain graph partitioning (water, power, signal) must filter equipment membership strictly by ports belonging to that physical network type.
+
+### OL-013 — `EquipmentEntity` Parameter Order & Godot `HBoxContainer` Inline Label Wrapping (M3 0.4.0)
+- **Context:** Pass 1 Visual QA inspection of real `1600×900` Godot renders (`m3_03`, `m3_04`, `m3_11`, `m3_12`) caught two defects invisible to headless compilation: (1) non-LOD0 `MultiMeshInstance3D` equipments disappeared because `BuildManifestFromProject` passed `DisplayName` into `EquipmentEntity.sectorId` instead of `FacilityId`, breaking `eq.SectorId == sectorId` sector batching; (2) inline `Label`s inside `HBoxContainer` rows wrapped vertically character-by-character because `AutowrapMode.WordSmart` was applied alongside `ExpandFill` siblings.
+- **Verified Fix:** Corrected `EquipmentEntity` constructor arguments (`pe.FacilityId, pe.FacilityId, pe.DisplayName`) in `HybridWorldRenderer.cs` and set `AutowrapMode.Off` for all inline row labels in `WorkspaceUiController.cs`, verified visually on Pass 2 (`12/12` PNGs in `reports/visual_qa_m3/`).
+- **Automated Prevention:** Mandatory real-PNG Visual QA Pass 1 → Pass 2 inspection (`.agents/skills/engineering-workspace-qa/SKILL.md`).
+- **Reusable Rule:** Always use named arguments when instantiating domain entities with multiple adjacent `string` parameters, and disable `AutowrapMode` on inline `HBoxContainer` labels next to `ExpandFill` editors.

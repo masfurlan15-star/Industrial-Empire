@@ -17,8 +17,23 @@ public readonly record struct Vec3D(double X, double Y, double Z)
     }
 }
 
-public readonly record struct SpatialTransform(Vec3D Position, Vec3D RotationDeg, Vec3D Scale)
+public readonly record struct SpatialTransform
 {
+    public Vec3D Position { get; init; }
+    public Vec3D RotationDeg { get; init; }
+    public Vec3D Scale { get; init; }
+
+    [System.Text.Json.Serialization.JsonConstructor]
+    public SpatialTransform(Vec3D position, Vec3D rotationDeg, Vec3D scale)
+    {
+        Position = position;
+        RotationDeg = rotationDeg;
+        Scale = scale;
+    }
+
+    public SpatialTransform(Vec3D position) : this(position, Vec3D.Zero, Vec3D.One) { }
+    public SpatialTransform(Vec3D position, Vec3D rotationDeg) : this(position, rotationDeg, Vec3D.One) { }
+
     public static SpatialTransform FromPosition(double x, double y, double z, double yawDeg = 0.0) =>
         new(new Vec3D(x, y, z), new Vec3D(0.0, yawDeg, 0.0), Vec3D.One);
 

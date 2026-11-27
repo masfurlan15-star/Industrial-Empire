@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using Godot;
 using IndustrialEmpire.Application;
 using IndustrialEmpire.Application.Hydraulics;
 using IndustrialEmpire.Core;
+using IndustrialEmpire.Core.Engineering;
 using IndustrialEmpire.Core.Hydraulics;
 
 namespace IndustrialEmpire.Game;
@@ -59,8 +61,14 @@ public sealed class HybridWorldRenderer
     private Node3D? _lod0Container;
     private Node3D? _multiMeshContainer;
     private Node3D? _propsContainer;
+    private Node3D? _pipesContainer;
+    private Node3D? _gridContainer;
+    private Node3D? _portMarkersContainer;
+    private Node3D? _ghostContainer;
+    private string? _ghostCatalogId;
     private Node3D? _selectionRing;
     private Node3D? _scaleFigureNode;
+    private readonly Dictionary<string, List<MeshInstance3D>> _pipeSegmentMeshesByConnId = new(StringComparer.Ordinal);
 
     private ScalabilityScenarioManifest? _manifest;
     private ScalabilityRenderMode _renderMode = ScalabilityRenderMode.AirHybridInstanced;
@@ -219,6 +227,424 @@ public sealed class HybridWorldRenderer
         }
 
         return _worldContainer;
+    }
+
+    /// <summary>
+    /// Builds the 3D AIR world directly from an editable M3 IndustrialProject (single source of truth).
+    /// Reuses approved AIR LOD 0..3, MultiMesh batching, shared PBR materials, and adds orthogonal 3D routed pipes,
+    /// engineering snap grid, port markers, and placement ghost support.
+    /// </summary>
+    public Node3D BuildProjectWorld(
+        IndustrialProject project,
+        IndustrialCatalog catalog,
+        Camera3D? initialCamera,
+        bool showGrid = true,
+        double buildElevationM = 0.0,
+        bool showPortMarkers = false,
+        string? connectSourceEqId = null,
+        string? connectSourcePortId = null)
+    {
+        ScalabilityScenarioManifest manifest = BuildManifestFromProject(project, catalog);
+        Node3D root = BuildWorld(manifest, ScalabilityRenderMode.AirHybridInstanced, lodDebugOverlay: false, initialCamera);
+
+        _pipesContainer = new Node3D { Name = "M3RoutedPipes" };
+        _gridContainer = new Node3D { Name = "M3EngineeringGrid" };
+        _portMarkersContainer = new Node3D { Name = "M3PortMarkers" };
+        _ghostContainer = new Node3D { Name = "M3PlacementGhost", Visible = false };
+        _ghostCatalogId = null;
+
+        root.AddChild(_gridContainer);
+        root.AddChild(_pipesContainer);
+        root.AddChild(_portMarkersContainer);
+        root.AddChild(_ghostContainer);
+
+        RebuildEngineeringGrid(project.SiteWidthMeters, project.SiteDepthMeters, showGrid, buildElevationM);
+        RebuildProjectPipes(project, catalog);
+        RebuildPortMarkers(project, catalog, showPortMarkers, connectSourceEqId, connectSourcePortId);
+
+        return root;
+    }
+
+    public static ScalabilityScenarioManifest BuildManifestFromProject(IndustrialProject project, IndustrialCatalog catalog)
+    {
+        List<SectorDefinition> sectors = project.Facilities.Count > 0
+            ? project.Facilities.Select(f => new SectorDefinition(
+                f.FacilityId, f.Name, f.Name, f.Origin, f.WidthMeters, f.DepthMeters,
+                Math.Max(18.0, Math.Max(f.WidthMeters, f.DepthMeters) * 0.72))).ToList()
+            : [new SectorDefinition("FAC-01", "Unidade 01", "Unit 01", Vec3D.Zero, 48.0, 36.0, 26.0)];
+
+        List<EquipmentEntity> entities = new(project.Equipments.Count);
+        foreach (ProjectEquipment pe in project.Equipments)
+        {
+            if (!catalog.TryGetItem(pe.CatalogId, out CatalogItemDefinition cat)) continue;
+            EquipmentEntity ent = new(pe.Id, cat.ToEquipmentCatalogDefinition(), pe.FacilityId, pe.FacilityId, pe.DisplayName, pe.Transform);
+            entities.Add(ent);
+        }
+
+        ScalabilityScenarioId scaleBucket = project.Equipments.Count switch
+        {
+            <= 25 => ScalabilityScenarioId.S1,
+            <= 100 => ScalabilityScenarioId.S2,
+            <= 500 => ScalabilityScenarioId.S3,
+            <= 1000 => ScalabilityScenarioId.S4,
+            _ => ScalabilityScenarioId.S5
+        };
+
+        return new ScalabilityScenarioManifest(
+            scaleBucket,
+            20261127UL,
+            project.Name,
+            sectors,
+            entities,
+            Array.Empty<InfrastructurePropPlacement>(),
+            Array.Empty<EquipmentConnection>(),
+            project.SiteWidthMeters,
+            project.SiteDepthMeters,
+            project.ComputeCanonicalDigest());
+    }
+
+    public void RebuildEngineeringGrid(double siteWidthM, double siteDepthM, bool visible, double buildElevationM)
+    {
+        if (_gridContainer is null) return;
+        foreach (Node ch in _gridContainer.GetChildren()) ch.QueueFree();
+        _gridContainer.Visible = visible;
+        if (!visible) return;
+
+        float halfW = Math.Clamp((float)(siteWidthM * 0.5), 14.0f, 80.0f);
+        float halfD = Math.Clamp((float)(siteDepthM * 0.5), 12.0f, 64.0f);
+        float y = (float)buildElevationM - 0.165f;
+        if (buildElevationM > 0.05) y = (float)buildElevationM + 0.02f;
+
+        ImmediateMesh minorMesh = new();
+        ImmediateMesh majorMesh = new();
+        minorMesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
+        majorMesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
+
+        int step = (halfW > 45.0f) ? 2 : 1;
+        for (int x = -(int)halfW; x <= (int)halfW; x += step)
+        {
+            ImmediateMesh target = (x % 5 == 0) ? majorMesh : minorMesh;
+            target.SurfaceAddVertex(new Vector3(x, y, -halfD));
+            target.SurfaceAddVertex(new Vector3(x, y, halfD));
+        }
+        for (int z = -(int)halfD; z <= (int)halfD; z += step)
+        {
+            ImmediateMesh target = (z % 5 == 0) ? majorMesh : minorMesh;
+            target.SurfaceAddVertex(new Vector3(-halfW, y, z));
+            target.SurfaceAddVertex(new Vector3(halfW, y, z));
+        }
+        minorMesh.SurfaceEnd();
+        majorMesh.SurfaceEnd();
+
+        StandardMaterial3D minorMat = new()
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = new Color(0.55f, 0.65f, 0.72f, 0.18f)
+        };
+        StandardMaterial3D majorMat = new()
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = new Color(0.74f, 0.80f, 0.84f, 0.34f)
+        };
+
+        _gridContainer.AddChild(new MeshInstance3D { Name = "GridMinor", Mesh = minorMesh, MaterialOverride = minorMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        _gridContainer.AddChild(new MeshInstance3D { Name = "GridMajor", Mesh = majorMesh, MaterialOverride = majorMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+
+    public void RebuildProjectPipes(IndustrialProject project, IndustrialCatalog catalog)
+    {
+        if (_pipesContainer is null) return;
+        foreach (Node ch in _pipesContainer.GetChildren()) ch.QueueFree();
+        _pipeSegmentMeshesByConnId.Clear();
+
+        StandardMaterial3D steelPipeMat = _materials.GetMaterial(_activePalette, "mat_pipe_steel");
+        StandardMaterial3D stainlessPipeMat = new()
+        {
+            AlbedoColor = new Color("#B9C4CC"),
+            Metallic = 0.78f,
+            Roughness = 0.28f
+        };
+        StandardMaterial3D powerCableMat = new()
+        {
+            AlbedoColor = new Color("#A6873C"),
+            Metallic = 0.25f,
+            Roughness = 0.52f
+        };
+        StandardMaterial3D signalCableMat = new()
+        {
+            AlbedoColor = new Color("#4A8C84"),
+            Metallic = 0.20f,
+            Roughness = 0.55f
+        };
+
+        // For large M3 complexes (> 80 connections), batch straight pipe segments into MultiMesh for minimal draw calls!
+        if (project.Connections.Count > 80)
+        {
+            List<Transform3D> waterSegs = [];
+            foreach (ProjectConnection conn in project.Connections)
+            {
+                if (conn.RouteWaypoints.Count < 2) continue;
+                float radius = conn.NetworkType == PortNetworkType.Water
+                    ? Math.Clamp((float)(conn.InnerDiameterM * 0.56), 0.045f, 0.13f)
+                    : 0.028f;
+                for (int i = 0; i < conn.RouteWaypoints.Count - 1; i++)
+                {
+                    if (TryBuildSegmentTransform(conn.RouteWaypoints[i], conn.RouteWaypoints[i + 1], radius, out Transform3D xf))
+                    {
+                        waterSegs.Add(xf);
+                    }
+                }
+            }
+
+            if (waterSegs.Count > 0)
+            {
+                CylinderMesh unitCyl = new() { TopRadius = 1.0f, BottomRadius = 1.0f, Height = 1.0f, RadialSegments = 8, Rings = 1 };
+                unitCyl.Material = steelPipeMat;
+                MultiMesh mm = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = unitCyl, InstanceCount = waterSegs.Count };
+                for (int i = 0; i < waterSegs.Count; i++) mm.SetInstanceTransform(i, waterSegs[i]);
+                _pipesContainer.AddChild(new MultiMeshInstance3D { Name = "BatchedPipesMM", Multimesh = mm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            }
+            return;
+        }
+
+        // Standard interactive project: crisp per-connection PBR cylinders + 90° elbow fittings + flanged collars
+        CylinderMesh baseCyl = new() { TopRadius = 1.0f, BottomRadius = 1.0f, Height = 1.0f, RadialSegments = 12, Rings = 1 };
+        SphereMesh elbowJoint = new() { Radius = 1.0f, Height = 2.0f, RadialSegments = 10, Rings = 6 };
+
+        foreach (ProjectConnection conn in project.Connections)
+        {
+            if (conn.RouteWaypoints.Count < 2) continue;
+            StandardMaterial3D baseMat = conn.NetworkType switch
+            {
+                PortNetworkType.Power => powerCableMat,
+                PortNetworkType.Signal => signalCableMat,
+                _ => conn.PipeCatalogId.Contains("stainless", StringComparison.OrdinalIgnoreCase) ? stainlessPipeMat : steelPipeMat
+            };
+            StandardMaterial3D connMat = (StandardMaterial3D)baseMat.Duplicate();
+
+            float radius = conn.NetworkType switch
+            {
+                PortNetworkType.Power => 0.032f,
+                PortNetworkType.Signal => 0.022f,
+                _ => Math.Clamp((float)(conn.InnerDiameterM * 0.58), 0.052f, 0.135f)
+            };
+
+            List<MeshInstance3D> segNodes = [];
+            for (int i = 0; i < conn.RouteWaypoints.Count - 1; i++)
+            {
+                if (!TryBuildSegmentTransform(conn.RouteWaypoints[i], conn.RouteWaypoints[i + 1], radius, out Transform3D xf))
+                    continue;
+                MeshInstance3D seg = new()
+                {
+                    Name = $"PipeSeg_{conn.ConnectionId}_{i}",
+                    Mesh = baseCyl,
+                    Transform = xf,
+                    MaterialOverride = connMat
+                };
+                _pipesContainer.AddChild(seg);
+                segNodes.Add(seg);
+
+                if (i > 0)
+                {
+                    Vec3D pt = conn.RouteWaypoints[i];
+                    MeshInstance3D elbow = new()
+                    {
+                        Name = $"Elbow_{conn.ConnectionId}_{i}",
+                        Mesh = elbowJoint,
+                        Transform = new Transform3D(Basis.Identity.Scaled(Vector3.One * (radius * 1.15f)), new Vector3((float)pt.X, (float)pt.Y, (float)pt.Z)),
+                        MaterialOverride = connMat
+                    };
+                    _pipesContainer.AddChild(elbow);
+                    segNodes.Add(elbow);
+                }
+            }
+
+            _pipeSegmentMeshesByConnId[conn.ConnectionId] = segNodes;
+        }
+    }
+
+    public void RebuildPortMarkers(
+        IndustrialProject project,
+        IndustrialCatalog catalog,
+        bool visible,
+        string? sourceEqId = null,
+        string? sourcePortId = null)
+    {
+        if (_portMarkersContainer is null) return;
+        foreach (Node ch in _portMarkersContainer.GetChildren()) ch.QueueFree();
+        _portMarkersContainer.Visible = visible;
+        if (!visible || project.Equipments.Count > 120) return;
+
+        SphereMesh dot = new() { Radius = 0.14f, Height = 0.28f, RadialSegments = 10, Rings = 6 };
+        StandardMaterial3D matFree = new() { AlbedoColor = new Color("#5AA876"), EmissionEnabled = true, Emission = new Color("#3A7D52"), EmissionEnergyMultiplier = 0.55f };
+        StandardMaterial3D matSource = new() { AlbedoColor = new Color("#E0B24C"), EmissionEnabled = true, Emission = new Color("#B5892A"), EmissionEnergyMultiplier = 0.75f };
+        StandardMaterial3D matPower = new() { AlbedoColor = new Color("#D4A13F"), EmissionEnabled = true, Emission = new Color("#9C7224"), EmissionEnergyMultiplier = 0.55f };
+        StandardMaterial3D matSignal = new() { AlbedoColor = new Color("#4AA89E"), EmissionEnabled = true, Emission = new Color("#2D736B"), EmissionEnergyMultiplier = 0.55f };
+
+        foreach (ProjectEquipment eq in project.Equipments)
+        {
+            if (!catalog.TryGetItem(eq.CatalogId, out CatalogItemDefinition cat)) continue;
+            foreach (CatalogPortSpec port in cat.Ports)
+            {
+                Vec3D wp = eq.GetWorldPortPosition(port);
+                bool isSrc = string.Equals(eq.Id.Value, sourceEqId, StringComparison.Ordinal) && string.Equals(port.PortId, sourcePortId, StringComparison.Ordinal);
+                Material mat = isSrc ? matSource : (port.NetworkType == PortNetworkType.Power ? matPower : (port.NetworkType == PortNetworkType.Signal ? matSignal : matFree));
+                _portMarkersContainer.AddChild(new MeshInstance3D
+                {
+                    Name = $"Port_{eq.Id.Value}_{port.PortId}",
+                    Mesh = dot,
+                    Position = new Vector3((float)wp.X, (float)wp.Y, (float)wp.Z),
+                    Scale = isSrc ? Vector3.One * 1.45f : Vector3.One,
+                    MaterialOverride = mat,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                });
+            }
+        }
+    }
+
+    public void UpdatePlacementGhost(string? catalogId, IndustrialCatalog catalog, Vec3D worldPos, double yawDeg, bool isClear)
+    {
+        if (_ghostContainer is null) return;
+        if (string.IsNullOrWhiteSpace(catalogId) || !catalog.TryGetItem(catalogId, out CatalogItemDefinition cat))
+        {
+            _ghostContainer.Visible = false;
+            return;
+        }
+
+        if (!string.Equals(_ghostCatalogId, catalogId, StringComparison.Ordinal))
+        {
+            foreach (Node ch in _ghostContainer.GetChildren()) ch.QueueFree();
+            Node3D? preview = InstantiateGlb(cat.AirAssetKey, EquipmentVisualLod.Lod1Diorama, _activePalette, false, null);
+            if (preview is not null)
+            {
+                preview.Scale = new Vector3((float)cat.VisualScaleVec.X, (float)cat.VisualScaleVec.Y, (float)cat.VisualScaleVec.Z);
+                _ghostContainer.AddChild(preview);
+            }
+            _ghostCatalogId = catalogId;
+        }
+
+        StandardMaterial3D ghostMat = new()
+        {
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = isClear ? new Color(0.32f, 0.72f, 0.54f, 0.52f) : new Color(0.84f, 0.36f, 0.28f, 0.58f),
+            EmissionEnabled = true,
+            Emission = isClear ? new Color("#2B664B") : new Color("#8A2E22"),
+            EmissionEnergyMultiplier = 0.40f,
+            Roughness = 0.45f
+        };
+        ApplyUniformMaterial(_ghostContainer, ghostMat);
+
+        _ghostContainer.Position = new Vector3((float)worldPos.X, (float)worldPos.Y, (float)worldPos.Z);
+        _ghostContainer.RotationDegrees = new Vector3(0.0f, (float)yawDeg, 0.0f);
+        _ghostContainer.Visible = true;
+    }
+
+    public void HidePlacementGhost()
+    {
+        if (_ghostContainer is not null) _ghostContainer.Visible = false;
+    }
+
+    public void SelectEquipmentById(string? equipmentId, Camera3D? camera)
+    {
+        if (_manifest is null || string.IsNullOrWhiteSpace(equipmentId))
+        {
+            SelectEquipmentByIndex(-1, camera);
+            return;
+        }
+        for (int i = 0; i < _manifest.Equipments.Count; i++)
+        {
+            if (string.Equals(_manifest.Equipments[i].Id.Value, equipmentId, StringComparison.Ordinal))
+            {
+                SelectEquipmentByIndex(i, camera);
+                return;
+            }
+        }
+        SelectEquipmentByIndex(-1, camera);
+    }
+
+    public double SyncCompiledProjectHydraulicsToVisuals(
+        IndustrialProject project,
+        ProjectCompilationResult compiled,
+        IReadOnlyDictionary<string, HydraulicStepResult> latestResults)
+    {
+        if (_manifest is null || compiled.Engine is null || latestResults.Count == 0) return 0.0;
+
+        Dictionary<string, EquipmentHydraulicBinding> legacyBindings = new(StringComparer.Ordinal);
+        foreach (var kv in compiled.BindingsByEquipmentId)
+        {
+            legacyBindings[kv.Key] = new EquipmentHydraulicBinding(
+                kv.Value.EquipmentId, kv.Value.NetworkId, kv.Value.HydraulicNodeId, kv.Value.HydraulicLinkId, kv.Value.InstrumentId);
+        }
+
+        HydraulicScenarioBundle adapter = new()
+        {
+            ScenarioId = HydraulicScenarioId.H04_PumpSystemCurve,
+            Code = project.ProjectId.Value,
+            TitlePt = project.Name,
+            TitleEn = project.Name,
+            DescriptionPt = project.Description,
+            DescriptionEn = project.Description,
+            Engine = compiled.Engine,
+            VisualManifest = _manifest,
+            BindingsByEquipmentId = legacyBindings,
+            TotalHydraulicNodes = compiled.TotalHydraulicNodes,
+            TotalHydraulicLinks = compiled.TotalHydraulicLinks,
+            LargestCoupledComponentNodes = compiled.Engine.Networks.Count > 0 ? compiled.Engine.Networks.Max(n => n.Definition.Nodes.Count) : 0,
+            LargestCoupledComponentLinks = compiled.Engine.Networks.Count > 0 ? compiled.Engine.Networks.Max(n => n.Definition.Links.Count) : 0,
+            EquipmentCount = project.Equipments.Count
+        };
+
+        double syncMs = SyncHydraulicsToVisuals(adapter, latestResults);
+
+        // Also tint routed 3D pipes according to Flow / Pressure overlay or active flow highlight
+        if (_pipeSegmentMeshesByConnId.Count > 0)
+        {
+            foreach (var kv in _pipeSegmentMeshesByConnId)
+            {
+                if (!compiled.PipeLinkByConnectionId.TryGetValue(kv.Key, out var pRef)) continue;
+                if (!latestResults.TryGetValue(pRef.NetworkId, out HydraulicStepResult? step)) continue;
+                HydraulicLinkResult? lk = step.Links.FirstOrDefault(l => l.LinkId == pRef.LinkId);
+                if (lk is null || kv.Value.Count == 0) continue;
+
+                double flowM3h = Math.Abs(UnitConversions.FlowM3sToM3h(lk.FlowRateM3s));
+                Color pipeCol = _dataOverlayMode == HydraulicVisualOverlayMode.Flow
+                    ? EvaluateFlowHeatColor(flowM3h)
+                    : (flowM3h > 0.5 ? new Color("#7D95A6") : new Color("#6D747A"));
+
+                if (kv.Value[0].MaterialOverride is StandardMaterial3D sm)
+                {
+                    sm.AlbedoColor = pipeCol;
+                }
+            }
+        }
+
+        return syncMs;
+    }
+
+    private static bool TryBuildSegmentTransform(Vec3D a, Vec3D b, float radius, out Transform3D xform)
+    {
+        Vector3 va = new((float)a.X, (float)a.Y, (float)a.Z);
+        Vector3 vb = new((float)b.X, (float)b.Y, (float)b.Z);
+        Vector3 diff = vb - va;
+        float len = diff.Length();
+        if (len < 0.015f)
+        {
+            xform = Transform3D.Identity;
+            return false;
+        }
+
+        Vector3 dir = diff / len;
+        Vector3 mid = (va + vb) * 0.5f;
+        Vector3 up = MathF.Abs(dir.Y) > 0.98f ? Vector3.Right : Vector3.Up;
+        Vector3 side = dir.Cross(up).Normalized();
+        Vector3 ortho = side.Cross(dir).Normalized();
+
+        // CylinderMesh extends along local +Y; align local +Y with segment direction!
+        Basis basis = new(side * radius, dir * len, ortho * radius);
+        xform = new Transform3D(basis, mid);
+        return true;
     }
 
     public void SelectEquipmentByIndex(int index, Camera3D? camera)

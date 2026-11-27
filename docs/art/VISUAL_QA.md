@@ -59,3 +59,29 @@
 
 ### Real UI Polish Defects Caught & Fixed During M2 Visual QA
 7. **EN header subtitle & H06 shutoff slider sync (`PASS 1 MINOR -> PASS 2 FIXED`):** Inspecting Pass 1 captures showed `m2_h04_pump_station_en.png` left the scenario header line and `"Alarmes"` label in Portuguese, and `m2_h06_shutoff_deadhead.png` did not refresh the valve slider UI after programmatic shutoff (`0%`). Fixed in `Main.cs` and `PilotUiController.cs`, and re-captured cleanly.
+
+---
+
+## M3 Engineering Workspace Visual QA (0.4.0 — Real Godot 4.7.2 .NET Vulkan Forward+ Captures)
+
+Automated 12-shot capture (`-- --m3-capture` at `1600×900`, Medium AIR preset) + 110-frame construction-to-operation MP4 (`-- --m3-build-video-frames` encoded via FFmpeg 9.0.2 to `reports/visual_qa_m3/m3_build_to_simulate.mp4`) executed and visually inspected via `read_file`:
+
+| Artifact (`reports/visual_qa_m3/`) | Verified Scope | Status |
+|---|---|---|
+| `m3_01_empty_workspace_catalog.png` | Empty industrial terrain, engineering snap grid, 1.75 m human scale, Catalog search/filter/specs/comparison | **PASS** |
+| `m3_02_placement_ghost_grid.png` | Translucent green 3D placement ghost snapped on grid + Catalog side-by-side comparison (`MVT-20 vs MVT-40`) | **PASS** |
+| `m3_03_build_mode_routed_pipes_ptbr.png` | Full 12-eq Showcase Transfer Station in Build Mode (PT-BR): tanks, pump, valves, instruments, MCC, catwalk, bund, 3D orthogonal pipes & elbows | **PASS** |
+| `m3_04_closeup_ports_and_elbows.png` | Close-up LOD0 pump skid, catwalk, routed overhead discharge pipe dropping to check valve & gauge with green/amber port markers | **PASS** |
+| `m3_05_build_mode_en.png` | Full English (`EN`) workspace localization across toolbar, tabs, catalog, and inspector | **PASS** |
+| `m3_06_test_mode_live_hydraulics.png` | Live M2 ISC hydraulics running on player-built station (`Solve: 0.22 ms`, `Massa: OK`, live pump Q/ΔH/η/kW & flow chevrons) | **PASS** |
+| `m3_07_test_mode_flow_overlay.png` | Active Flow physical data overlay tinting pipes and equipment coherently | **PASS** |
+| `m3_08_derived_2d_flowsheet.png` | Live derived 2D Process Flowsheet (PFD) with directed orthogonal arrows, live flow/level/pressure telemetry, decoupled from 3D | **PASS** |
+| `m3_09_derived_bom.png` | Live derived BOM grouped by simulated, structural, procedural piping (m), and derived elbows/flanges + CSV export | **PASS** |
+| `m3_10_engineering_assistant_diagnostics.png` | Deterministic Engineering Assistant showing static topological diagnostics + invalid connection rejection toast | **PASS** |
+| `m3_11_challenge_c04_passed.png` | Engineering Challenge C04 (`DN100` vs `DN200`) evaluated live in ISC with all 3 physical criteria `[OK]` | **PASS** |
+| `m3_12_multifacility_100eq_test.png` | Editable 100-equipment multi-facility plant (`20` live ISC networks, `140` nodes, `120` links, `Solve: 0.98 ms`) in AIR LOD 0–3 + MultiMesh | **PASS** |
+| `m3_build_to_simulate.mp4` | 5.5 s (`1280×720`, 20 fps H.264) step-by-step build from empty terrain to live ISC simulation + Flow overlay | **PASS** |
+
+### Real Defects Caught & Fixed During M3 Visual QA (`OL-013`)
+8. **Missing non-LOD0 `MultiMesh` equipments (`PASS 1 CRITICAL -> PASS 2 FIXED`):** Pass 1 captures showed only LOD0 nodes rendering in `BuildProjectWorld`; root cause was swapped `sectorId`/`displayName` arguments in `EquipmentEntity` constructor inside `BuildManifestFromProject`. Fixed in `HybridWorldRenderer.cs` and verified across all 12 Pass 2 captures including `m3_12_multifacility_100eq_test.png`.
+9. **Vertical wrapping of inline `HBoxContainer` labels (`PASS 1 MAJOR -> PASS 2 FIXED`):** Inline labels (`Comparar:`, `Snap:`, `Elevação Y:`, `Tag/Nome:`, `Elev(m):`, `Yaw(°):`) wrapped letter-by-letter next to `ExpandFill` inputs. Disabled `AutowrapMode` on inline labels in `WorkspaceUiController.cs`, freeing vertical space so all Test Mode controls fit on screen without scrolling.

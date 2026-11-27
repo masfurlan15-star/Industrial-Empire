@@ -8,8 +8,10 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Godot;
 using IndustrialEmpire.Application;
+using IndustrialEmpire.Application.Engineering;
 using IndustrialEmpire.Application.Hydraulics;
 using IndustrialEmpire.Core;
+using IndustrialEmpire.Core.Engineering;
 using IndustrialEmpire.Core.Hydraulics;
 
 namespace IndustrialEmpire.Game;
@@ -92,6 +94,8 @@ public partial class Main : Control
         bool smokeMode = false;
         bool captureM11Mode = false;
         bool captureM2Mode = false;
+        bool captureM3Mode = false;
+        bool m3VideoFramesMode = false;
         bool flyoverMode = false;
         string outDir = "";
         ulong seed = M0FixtureFactory.DefaultSeed;
@@ -117,14 +121,34 @@ public partial class Main : Control
                 case "--m11-capture":
                     captureM11Mode = true;
                     _physicsMode = false;
+                    _workspaceMode = WorkspaceMode.M11Demo;
                     break;
                 case "--m2-capture":
                     captureM2Mode = true;
                     _physicsMode = true;
+                    _workspaceMode = WorkspaceMode.M2Scenarios;
+                    break;
+                case "--m3-capture":
+                    captureM3Mode = true;
+                    _workspaceMode = WorkspaceMode.M3Build;
+                    break;
+                case "--m3-build-video-frames":
+                    m3VideoFramesMode = true;
+                    _workspaceMode = WorkspaceMode.M3Build;
+                    break;
+                case "--m3-bench":
+                    _benchMode = true;
+                    _benchM3Mode = true;
+                    _benchM2PhysicsMode = false;
+                    _workspaceMode = WorkspaceMode.M3Test;
+                    break;
+                case "--m3-equipments" when i + 1 < userArgs.Length:
+                    _benchM3Equipments = int.Parse(userArgs[++i], CultureInfo.InvariantCulture);
                     break;
                 case "--m11-flyover-frames":
                     flyoverMode = true;
                     _physicsMode = false;
+                    _workspaceMode = WorkspaceMode.M11Demo;
                     break;
                 case "--out-dir" when i + 1 < userArgs.Length:
                     outDir = userArgs[++i];
@@ -133,11 +157,13 @@ public partial class Main : Control
                     _benchMode = true;
                     _benchM2PhysicsMode = false;
                     _physicsMode = false;
+                    _workspaceMode = WorkspaceMode.M11Demo;
                     break;
                 case "--m2-bench":
                     _benchMode = true;
                     _benchM2PhysicsMode = true;
                     _physicsMode = true;
+                    _workspaceMode = WorkspaceMode.M2Scenarios;
                     break;
                 case "--scenario" when i + 1 < userArgs.Length:
                     string rawScen = userArgs[++i];
@@ -184,12 +210,40 @@ public partial class Main : Control
         _quickSavePath = Path.Combine(OS.GetUserDataDir(), "m2_quicksave.json");
 
         InitializeWorld();
-        if (_physicsMode)
+        InitializeM3Workspace();
+
+        if (_benchM3Mode)
         {
+            StartM3IntegratedBenchmark();
+            swLoad.Stop();
+            _loadTimeMs = swLoad.Elapsed.TotalMilliseconds;
+            return;
+        }
+        else if (captureM3Mode)
+        {
+            _ = RunM3VisualQaCapturesAsync(outDir);
+            return;
+        }
+        else if (m3VideoFramesMode)
+        {
+            _ = RunM3BuildVideoFramesAsync(outDir);
+            return;
+        }
+        else if (IsM3WorkspaceActive)
+        {
+            SwitchWorkspaceMode(WorkspaceMode.M3Build);
+            RebuildM3Scene(resetCamera: true);
+        }
+        else if (_physicsMode)
+        {
+            _workspaceUi.SetUiVisible(false);
+            _ui.SetUiVisible(true);
             LoadHydraulicScenario(_activeHydScenario);
         }
         else
         {
+            _workspaceUi.SetUiVisible(false);
+            _ui.SetUiVisible(true);
             LoadDemoScenario(_activeScenario, _activeRenderMode, _lodDebugOverlay);
         }
         ApplyGraphicsPreset(_activeQuality);
@@ -805,6 +859,18 @@ public partial class Main : Control
     {
         if (_benchMode) return;
 
+        if (@event is InputEventKey f4 && f4.Pressed && !f4.Echo && f4.Keycode == Key.F4)
+        {
+            SwitchWorkspaceMode(IsM3WorkspaceActive ? WorkspaceMode.M2Scenarios : WorkspaceMode.M3Build);
+            return;
+        }
+
+        if (IsM3WorkspaceActive)
+        {
+            HandleM3UnhandledInput(@event);
+            return;
+        }
+
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
             switch (key.Keycode)
@@ -861,7 +927,11 @@ public partial class Main : Control
             _hybridRenderer.EvaluateAndApplyLods(_cameraController.Camera, forceFullRebuild: false);
         }
 
-        if (_physicsMode && _hydBundle is not null)
+        if (IsM3WorkspaceActive)
+        {
+            ProcessM3Frame(delta);
+        }
+        else if (_physicsMode && _hydBundle is not null)
         {
             Stopwatch swPhys = Stopwatch.StartNew();
             IReadOnlyList<IReadOnlyDictionary<string, HydraulicStepResult>> ticksRun = _hydBundle.Engine.AdvanceFrame(delta);
@@ -982,10 +1052,15 @@ public partial class Main : Control
         HybridRenderStats stats = _hybridRenderer.GetStats(_lastStateDriverMs, _lastVisualSyncMs);
         Vector2I vpSize = (Vector2I)GetViewport().GetVisibleRect().Size;
 
-        bool massConserved = !_benchM2PhysicsMode || (_latestHydResults.Count > 0 && _latestHydResults.Values.All(r => r.Converged && r.Audit.MassConservedWithinTolerance));
-        double maxMassErr = _benchM2PhysicsMode && _latestHydResults.Count > 0
-            ? _latestHydResults.Values.Max(r => Math.Abs(r.Audit.CumulativeMassBalanceErrorM3))
-            : 0.0;
+        bool m3MassOk = !_benchM3Mode || (_m3LatestHydResults.Count > 0 && _m3LatestHydResults.Values.All(r => r.Converged && r.Audit.MassConservedWithinTolerance));
+        bool massConserved = _benchM3Mode
+            ? m3MassOk
+            : (!_benchM2PhysicsMode || (_latestHydResults.Count > 0 && _latestHydResults.Values.All(r => r.Converged && r.Audit.MassConservedWithinTolerance)));
+        double maxMassErr = _benchM3Mode && _m3LatestHydResults.Count > 0
+            ? _m3LatestHydResults.Values.Max(r => Math.Abs(r.Audit.CumulativeMassBalanceErrorM3))
+            : (_benchM2PhysicsMode && _latestHydResults.Count > 0
+                ? _latestHydResults.Values.Max(r => Math.Abs(r.Audit.CumulativeMassBalanceErrorM3))
+                : 0.0);
 
         var report = new
         {
@@ -993,8 +1068,8 @@ public partial class Main : Control
             engineVersion = Engine.GetVersionInfo()["string"].AsString(),
             gpuAdapter = RenderingServer.GetVideoAdapterName(),
             rendererMethod = GetActiveRendererName(),
-            physicsActive = _benchM2PhysicsMode,
-            scenario = _benchM2PhysicsMode ? _activeHydScenario.ToString() : _activeScenario.ToString(),
+            physicsActive = _benchM2PhysicsMode || _benchM3Mode,
+            scenario = _benchM3Mode ? $"M3_Project_{_benchM3Equipments}eq" : (_benchM2PhysicsMode ? _activeHydScenario.ToString() : _activeScenario.ToString()),
             renderMode = _activeRenderMode.ToString(),
             qualityPreset = _activeQuality.ToString(),
             cameraMode = _benchCameraMode,
@@ -1005,6 +1080,7 @@ public partial class Main : Control
             measuredSeconds = Math.Round(_benchElapsed, 2),
             framesMeasured = n,
             loadTimeMs = Math.Round(_loadTimeMs, 2),
+            m3CompileMs = Math.Round(_m3CompileMs, 2),
             avgFps = Math.Round(avgFt > 0.001 ? 1000.0 / avgFt : 0.0, 2),
             medianFps = Math.Round(medFt > 0.001 ? 1000.0 / medFt : 0.0, 2),
             low1PercentFps = Math.Round(worst1AvgFt > 0.001 ? 1000.0 / worst1AvgFt : 0.0, 2),
@@ -1016,11 +1092,12 @@ public partial class Main : Control
             primitivesTriangles = _benchPrimitivesSample,
             visibleObjectsInFrame = _benchObjectsVisibleSample,
             equipmentCount = stats.EquipmentCount,
+            connectionCount = _benchM3Mode ? _m3Project.Connections.Count : 0,
             infrastructurePropCount = stats.InfrastructurePropCount,
-            hydraulicNetworks = _hydBundle?.Engine.Networks.Count ?? 0,
-            hydraulicNodes = _hydBundle?.TotalHydraulicNodes ?? 0,
-            hydraulicLinks = _hydBundle?.TotalHydraulicLinks ?? 0,
-            physicsTicksExecuted = _hydBundle?.Engine.Clock.Tick ?? 0,
+            hydraulicNetworks = _benchM3Mode ? (_m3Compiled?.Engine?.Networks.Count ?? 0) : (_hydBundle?.Engine.Networks.Count ?? 0),
+            hydraulicNodes = _benchM3Mode ? (_m3Compiled?.TotalHydraulicNodes ?? 0) : (_hydBundle?.TotalHydraulicNodes ?? 0),
+            hydraulicLinks = _benchM3Mode ? (_m3Compiled?.TotalHydraulicLinks ?? 0) : (_hydBundle?.TotalHydraulicLinks ?? 0),
+            physicsTicksExecuted = _benchM3Mode ? (_m3Compiled?.Engine?.Clock.Tick ?? 0) : (_hydBundle?.Engine.Clock.Tick ?? 0),
             massConserved,
             maxMassBalanceErrorM3 = maxMassErr,
             lod0Count = stats.Lod0Count,
@@ -1045,7 +1122,7 @@ public partial class Main : Control
             File.WriteAllText(full, json);
         }
 
-        string statusTag = _benchM2PhysicsMode ? "M2_BENCH" : "M11_BENCH";
+        string statusTag = _benchM3Mode ? "M3_BENCH" : (_benchM2PhysicsMode ? "M2_BENCH" : "M11_BENCH");
         GD.Print($"{statusTag}_RESULT scen={report.scenario} phys={report.physicsActive} avgFPS={report.avgFps} 1%low={report.low1PercentFps} P95={report.p95FrameTimeMs}ms draws={report.drawCalls} physTick={report.avgStateDriverMs}ms sync={report.avgVisualSyncMs}ms massOk={report.massConserved}");
         GD.Print($"{statusTag}_STATUS={(massConserved ? "PASS" : "FAIL")}");
         GetTree().CallDeferred(SceneTree.MethodName.Quit, massConserved ? 0 : 1);
@@ -1230,18 +1307,25 @@ public partial class Main : Control
         bool digestOk = string.IsNullOrEmpty(expectedDigest)
                         || string.Equals(summary.CanonicalDigest, expectedDigest, StringComparison.Ordinal);
 
-        // Also run an M2 Hydraulic Engine quick smoke inside headless Godot to verify Core/Godot runtime binding!
+        // Also run an M2 Hydraulic Engine + M3 Workspace quick smoke inside headless Godot to verify Core/Godot runtime binding!
         HydraulicScenarioBundle h04 = HydraulicScenarioLibrary.CreateScenario(HydraulicScenarioId.H04_PumpSystemCurve);
         HydraulicStepResult r04 = h04.Engine.StepTicks(10)["NET-H04"];
         bool m2Ok = r04.Converged && r04.Audit.MassConservedWithinTolerance;
 
-        bool passed = step.Succeeded && summary.InvariantsValid && digestOk && m2Ok;
+        string wsRoot = Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", ".."));
+        IndustrialCatalog m3Cat = IndustrialCatalog.LoadDefault(wsRoot);
+        IndustrialProject m3Proj = ProjectBenchmarkFactory.CreateShowcaseTransferProject(m3Cat);
+        ProjectCompilationResult m3Comp = ProjectToHydraulicCompiler.Compile(m3Proj, m3Cat);
+        bool m3Ok = m3Comp.Succeeded && m3Comp.Engine is not null && m3Comp.Engine.StepTicks(5).Values.All(x => x.Converged && x.Audit.MassConservedWithinTolerance);
+
+        bool passed = step.Succeeded && summary.InvariantsValid && digestOk && m2Ok && m3Ok;
 
         GD.Print($"GODOT_SMOKE_ENGINE={Engine.GetVersionInfo()["string"]}");
         GD.Print($"GODOT_SMOKE_TICK={summary.Tick}");
         GD.Print($"GODOT_SMOKE_INVARIANTS={summary.InvariantsValid}");
         GD.Print($"GODOT_SMOKE_DIGEST={summary.CanonicalDigest}");
         GD.Print($"GODOT_SMOKE_M2_HYDRAULICS={m2Ok} (Q={r04.Links[1].FlowRateM3s:F4}m3s err={r04.Audit.CumulativeMassBalanceErrorM3:E2})");
+        GD.Print($"GODOT_SMOKE_M3_WORKSPACE={m3Ok} (items={m3Cat.Items.Count} eq={m3Proj.Equipments.Count} conn={m3Proj.Connections.Count})");
         GD.Print($"GODOT_SMOKE_STATUS={(passed ? "PASS" : "FAIL")}");
         GetTree().CallDeferred(SceneTree.MethodName.Quit, passed ? 0 : 1);
     }

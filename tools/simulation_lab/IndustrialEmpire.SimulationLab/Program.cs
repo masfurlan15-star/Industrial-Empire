@@ -4,8 +4,10 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using IndustrialEmpire.Application;
+using IndustrialEmpire.Application.Engineering;
 using IndustrialEmpire.Application.Hydraulics;
 using IndustrialEmpire.Core;
+using IndustrialEmpire.Core.Engineering;
 using IndustrialEmpire.Core.Hydraulics;
 
 namespace IndustrialEmpire.SimulationLab;
@@ -40,6 +42,10 @@ public static class Program
         int m2CommandEvery = 0;
         string? compareFileA = null;
         string? compareFileB = null;
+
+        // M3 options
+        bool m3BenchMode = false;
+        string? m3AuditOutPath = null;
 
         try
         {
@@ -93,6 +99,12 @@ public static class Program
                         compareFileA = GetNextArg(args, ref i, "--m2-compare");
                         compareFileB = GetNextArg(args, ref i, "--m2-compare");
                         break;
+                    case "--m3-bench":
+                        m3BenchMode = true;
+                        break;
+                    case "--m3-audit-out":
+                        m3AuditOutPath = GetNextArg(args, ref i, "--m3-audit-out");
+                        break;
                     case "--help":
                     case "-h":
                         PrintUsage();
@@ -107,6 +119,11 @@ public static class Program
             if (compareFileA is not null && compareFileB is not null)
             {
                 return RunCompareResults(compareFileA, compareFileB);
+            }
+
+            if (m3BenchMode)
+            {
+                return RunM3BenchSuite(seed, m2Dt, m2Ticks ?? 60, outputJsonPath, outputCsvPath, m3AuditOutPath);
             }
 
             if (m2BenchMode)
@@ -679,13 +696,403 @@ public static class Program
         return args[index];
     }
 
+    private sealed record M3BenchmarkEntry(
+        string CaseId,
+        int EquipmentCount,
+        int ConnectionCount,
+        int HydraulicNodes,
+        int HydraulicLinks,
+        double BuildAndRouteMs,
+        double SinglePlacementMs,
+        double SingleRouteConnectMs,
+        double MoveAndRerouteMs,
+        double UndoRedoRoundTripMs,
+        double AssistantValidationMs,
+        double BomGenerateMs,
+        double FlowsheetDeriveMs,
+        double SaveProjectMs,
+        double LoadProjectMs,
+        double CompileToIscMs,
+        double AvgPhysicsTickMs,
+        double P95PhysicsTickMs,
+        double RealtimeSpeedupX,
+        double AllocatedKbPerTick,
+        int ConvergenceFailures,
+        double MaxLocalResidualM3s,
+        double MaxMassErrorM3,
+        bool AllMassConserved,
+        decimal BomReferenceCredits);
+
+    private sealed record M2ComplementaryPhysicsAuditRow(
+        string ScenarioCode,
+        string Title,
+        int Ticks,
+        double SimulatedDurationS,
+        double TotalPipeHeadLossM,
+        double MaxPipeFlowM3h,
+        double PumpHydraulicPowerKw,
+        double PumpElectricalPowerKw,
+        double EffectivePumpEfficiencyPct,
+        double CumulativeElectricalEnergyKwh,
+        double CumulativeHydraulicEnergyKwh,
+        double MaxLocalNodeResidualM3s,
+        double CumulativeMassBalanceErrorM3,
+        bool Converged,
+        bool MassConserved);
+
+    private static int RunM3BenchSuite(ulong seed, double dt, int physicsTicks, string? outJson, string? outCsv, string? auditOutJson)
+    {
+        Console.WriteLine($"Industrial Empire — M3 Progressive Engineering Workspace & ISC Benchmark (seed={seed}, dt={dt}s, physicsTicks={physicsTicks})");
+        IndustrialCatalog catalog = IndustrialCatalog.LoadDefault();
+        ProjectJsonStore store = new();
+
+        // Warmup JIT
+        _ = MeasureM3ScaleCase(catalog, store, 25, seed, dt, 10);
+
+        int[] scales = [25, 100, 500, 1000, 2500];
+        List<M3BenchmarkEntry> entries = [];
+
+        foreach (int eq in scales)
+        {
+            int t = eq >= 2500 ? Math.Min(physicsTicks, 30) : (eq >= 1000 ? Math.Min(physicsTicks, 40) : physicsTicks);
+            M3BenchmarkEntry e = MeasureM3ScaleCase(catalog, store, eq, seed, dt, t);
+            entries.Add(e);
+            Console.WriteLine(
+                $"  {e.CaseId,-12} | eq={e.EquipmentCount,4} conn={e.ConnectionCount,4} | build={e.BuildAndRouteMs,7:F1}ms " +
+                $"place={e.SinglePlacementMs,5:F3}ms route={e.SingleRouteConnectMs,5:F3}ms undo={e.UndoRedoRoundTripMs,5:F3}ms " +
+                $"bom={e.BomGenerateMs,5:F2}ms pfd={e.FlowsheetDeriveMs,5:F2}ms save={e.SaveProjectMs,6:F1}ms load={e.LoadProjectMs,6:F1}ms " +
+                $"compile={e.CompileToIscMs,6:F1}ms | physAvg={e.AvgPhysicsTickMs,6:F3}ms P95={e.P95PhysicsTickMs,6:F3}ms ok={e.AllMassConserved}");
+        }
+
+        WriteJsonIfRequested(outJson, new
+        {
+            schemaVersion = "0.4.0-m3-bench",
+            timestampUtc = DateTime.UtcNow.ToString("O"),
+            runtime = Environment.Version.ToString(),
+            os = Environment.OSVersion.ToString(),
+            processors = Environment.ProcessorCount,
+            seed,
+            tickDtSeconds = dt,
+            entries
+        });
+
+        if (!string.IsNullOrWhiteSpace(outCsv))
+        {
+            WriteM3Csv(outCsv, entries);
+        }
+
+        // Complementary M2 quantitative hydraulic audit (headloss, hydraulic power, electrical power, efficiency, energy, residuals)
+        List<M2ComplementaryPhysicsAuditRow> auditRows = RunM2ComplementaryPhysicsAudit(seed, dt);
+        Console.WriteLine("Complementary M2 Quantitative Hydraulic Audit (H01..H12):");
+        foreach (M2ComplementaryPhysicsAuditRow a in auditRows)
+        {
+            Console.WriteLine(
+                $"  [{a.ScenarioCode}] Qmax={a.MaxPipeFlowM3h,6:F1}m3/h dH_pipe={a.TotalPipeHeadLossM,5:F2}m " +
+                $"Phyd={a.PumpHydraulicPowerKw,5:F2}kW Pelec={a.PumpElectricalPowerKw,5:F2}kW eta={a.EffectivePumpEfficiencyPct,5:F1}% " +
+                $"Eelec={a.CumulativeElectricalEnergyKwh,7:F4}kWh Ehyd={a.CumulativeHydraulicEnergyKwh,7:F4}kWh " +
+                $"res={a.MaxLocalNodeResidualM3s:E1} massErr={a.CumulativeMassBalanceErrorM3:E1} ok={a.Converged && a.MassConserved}");
+        }
+
+        WriteJsonIfRequested(auditOutJson, new
+        {
+            schemaVersion = "0.4.0-m2-complementary-audit",
+            timestampUtc = DateTime.UtcNow.ToString("O"),
+            seed,
+            tickDtSeconds = dt,
+            rows = auditRows
+        });
+
+        bool allOk = entries.All(e => e.ConvergenceFailures == 0 && e.AllMassConserved)
+            && auditRows.All(a => a.Converged && a.MassConserved);
+        Console.WriteLine($"M3_HEADLESS_BENCH_STATUS={(allOk ? "PASS" : "FAIL")}");
+        return allOk ? 0 : 1;
+    }
+
+    private static M3BenchmarkEntry MeasureM3ScaleCase(
+        IndustrialCatalog catalog,
+        ProjectJsonStore store,
+        int targetEquipments,
+        ulong seed,
+        double dt,
+        int physicsTicks)
+    {
+        Stopwatch sw = Stopwatch.StartNew();
+        IndustrialProject proj = ProjectBenchmarkFactory.CreateProgressiveScaleProject(catalog, targetEquipments);
+        sw.Stop();
+        double buildMs = sw.Elapsed.TotalMilliseconds;
+
+        TransactionalProjectEditor ed = new(proj, catalog);
+
+        // Single placement
+        sw.Restart();
+        EditorCommandResult addTk = ed.Execute(new AddEquipmentCommand("cat.tank.vertical_20m3", "FAC-01", new SpatialTransform(new Vec3D(200.0, 0.0, 200.0)), "Bench-TK"));
+        sw.Stop();
+        double placeMs = sw.Elapsed.TotalMilliseconds;
+
+        EditorCommandResult addPm = ed.Execute(new AddEquipmentCommand("cat.pump.centrifugal_dn150", "FAC-01", new SpatialTransform(new Vec3D(205.0, 0.0, 200.0)), "Bench-PM"));
+
+        // Single orthogonal route connect
+        sw.Restart();
+        ed.Execute(new CreateConnectionCommand(addTk.AffectedEntityId!, "outlet", addPm.AffectedEntityId!, "suction", "cat.pipe.steel_dn150"));
+        sw.Stop();
+        double routeMs = sw.Elapsed.TotalMilliseconds;
+
+        // Move & auto re-route
+        sw.Restart();
+        ed.Execute(new MoveOrRotateEquipmentCommand(addPm.AffectedEntityId!, new Vec3D(206.0, 0.0, 202.0), 90.0));
+        sw.Stop();
+        double moveMs = sw.Elapsed.TotalMilliseconds;
+
+        // Undo/Redo round-trip (4 steps back + 4 forward, then undo all 4 so project stays clean)
+        sw.Restart();
+        ed.Undo(); ed.Undo(); ed.Undo(); ed.Undo();
+        ed.Redo(); ed.Redo(); ed.Redo(); ed.Redo();
+        sw.Stop();
+        double undoRedoMs = sw.Elapsed.TotalMilliseconds;
+        ed.Undo(); ed.Undo(); ed.Undo(); ed.Undo();
+
+        // Engineering Assistant validation
+        sw.Restart();
+        _ = EngineeringAssistant.Analyze(proj, catalog);
+        sw.Stop();
+        double assistantMs = sw.Elapsed.TotalMilliseconds;
+
+        // BOM derivation
+        sw.Restart();
+        ProjectBomReport bom = BomGenerator.Generate(proj, catalog);
+        sw.Stop();
+        double bomMs = sw.Elapsed.TotalMilliseconds;
+
+        // 2D Process Flowsheet derivation
+        sw.Restart();
+        _ = ProcessFlowsheetDeriver.Derive(proj, catalog);
+        sw.Stop();
+        double pfdMs = sw.Elapsed.TotalMilliseconds;
+
+        // Save & Load project JSON
+        string tmpFile = Path.Combine(Path.GetTempPath(), $"ie-m3-bench-{targetEquipments}-{Guid.NewGuid():N}.ieproj.json");
+        double saveMs, loadMs;
+        try
+        {
+            sw.Restart();
+            store.SaveProject(tmpFile, proj);
+            sw.Stop();
+            saveMs = sw.Elapsed.TotalMilliseconds;
+
+            sw.Restart();
+            proj = store.LoadProject(tmpFile, catalog);
+            sw.Stop();
+            loadMs = sw.Elapsed.TotalMilliseconds;
+        }
+        finally
+        {
+            if (File.Exists(tmpFile)) File.Delete(tmpFile);
+            if (File.Exists(tmpFile + ".bak")) File.Delete(tmpFile + ".bak");
+        }
+
+        // Compile to M2 ISC HydraulicSimulationEngine
+        sw.Restart();
+        ProjectCompilationResult comp = ProjectToHydraulicCompiler.Compile(proj, catalog, seed, dt);
+        sw.Stop();
+        double compileMs = sw.Elapsed.TotalMilliseconds;
+        if (!comp.Succeeded || comp.Engine is null)
+        {
+            throw new InvalidOperationException($"M3 compile failed on {targetEquipments}eq: {string.Join("; ", comp.Errors)}");
+        }
+
+        // Measure physics ticks & allocations
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        long allocBefore = GC.GetTotalAllocatedBytes(precise: true);
+
+        List<double> tickMs = new(physicsTicks);
+        int convFails = 0;
+        double maxRes = 0.0;
+        double maxMassErr = 0.0;
+        bool allConserved = true;
+
+        for (int t = 0; t < physicsTicks; t++)
+        {
+            sw.Restart();
+            IReadOnlyDictionary<string, HydraulicStepResult> step = comp.Engine.StepOneTick();
+            sw.Stop();
+            tickMs.Add(sw.Elapsed.TotalMilliseconds);
+
+            foreach (HydraulicStepResult r in step.Values)
+            {
+                if (!r.Converged) convFails++;
+                if (r.Audit.MaxLocalNodeResidualM3s > maxRes) maxRes = r.Audit.MaxLocalNodeResidualM3s;
+                double ae = Math.Abs(r.Audit.CumulativeMassBalanceErrorM3);
+                if (ae > maxMassErr) maxMassErr = ae;
+                if (!r.Audit.MassConservedWithinTolerance) allConserved = false;
+            }
+        }
+
+        long allocAfter = GC.GetTotalAllocatedBytes(precise: true);
+        tickMs.Sort();
+        double avgPhys = tickMs.Average();
+        double p95Phys = tickMs[(int)Math.Min(tickMs.Count - 1, Math.Floor(tickMs.Count * 0.95))];
+        double speedup = avgPhys > 1e-6 ? (dt * 1000.0) / avgPhys : 0.0;
+
+        return new M3BenchmarkEntry(
+            CaseId: $"M3_{targetEquipments:0000}eq",
+            EquipmentCount: proj.Equipments.Count,
+            ConnectionCount: proj.Connections.Count,
+            HydraulicNodes: comp.TotalHydraulicNodes,
+            HydraulicLinks: comp.TotalHydraulicLinks,
+            BuildAndRouteMs: Math.Round(buildMs, 2),
+            SinglePlacementMs: Math.Round(placeMs, 3),
+            SingleRouteConnectMs: Math.Round(routeMs, 3),
+            MoveAndRerouteMs: Math.Round(moveMs, 3),
+            UndoRedoRoundTripMs: Math.Round(undoRedoMs, 3),
+            AssistantValidationMs: Math.Round(assistantMs, 3),
+            BomGenerateMs: Math.Round(bomMs, 3),
+            FlowsheetDeriveMs: Math.Round(pfdMs, 3),
+            SaveProjectMs: Math.Round(saveMs, 2),
+            LoadProjectMs: Math.Round(loadMs, 2),
+            CompileToIscMs: Math.Round(compileMs, 2),
+            AvgPhysicsTickMs: Math.Round(avgPhys, 4),
+            P95PhysicsTickMs: Math.Round(p95Phys, 4),
+            RealtimeSpeedupX: Math.Round(speedup, 1),
+            AllocatedKbPerTick: Math.Round((allocAfter - allocBefore) / (1024.0 * physicsTicks), 2),
+            ConvergenceFailures: convFails,
+            MaxLocalResidualM3s: maxRes,
+            MaxMassErrorM3: maxMassErr,
+            AllMassConserved: allConserved,
+            BomReferenceCredits: bom.TotalFictionalReferenceCostCredits);
+    }
+
+    private static List<M2ComplementaryPhysicsAuditRow> RunM2ComplementaryPhysicsAudit(ulong seed, double dt)
+    {
+        HydraulicScenarioId[] all12 =
+        [
+            HydraulicScenarioId.H01_TankMassBalance,
+            HydraulicScenarioId.H02_TankToTankGravity,
+            HydraulicScenarioId.H03_TwoReservoirsPipe,
+            HydraulicScenarioId.H04_PumpSystemCurve,
+            HydraulicScenarioId.H05_ParallelPumps,
+            HydraulicScenarioId.H06_ValveThrottleShutoff,
+            HydraulicScenarioId.H07_BranchedNetwork,
+            HydraulicScenarioId.H08_RecirculationLoop,
+            HydraulicScenarioId.H09_EmptyFullOverflow,
+            HydraulicScenarioId.H10_DisconnectedDiagnostics,
+            HydraulicScenarioId.H11_MultipleIndependentNetworks,
+            HydraulicScenarioId.H12_MultiFacilitySharedHeader
+        ];
+
+        List<M2ComplementaryPhysicsAuditRow> rows = [];
+        const int ticks = 120;
+
+        foreach (HydraulicScenarioId id in all12)
+        {
+            HydraulicScenarioBundle bundle = HydraulicScenarioLibrary.CreateScenario(id, seed, dt);
+            bool allConv = true;
+            bool allMass = true;
+            double maxRes = 0.0;
+            double maxMassErr = 0.0;
+            IReadOnlyDictionary<string, HydraulicStepResult>? last = null;
+
+            for (int t = 0; t < ticks; t++)
+            {
+                last = bundle.Engine.StepOneTick();
+                foreach (HydraulicStepResult r in last.Values)
+                {
+                    if (!r.Converged) allConv = false;
+                    if (!r.Audit.MassConservedWithinTolerance) allMass = false;
+                    if (r.Audit.MaxLocalNodeResidualM3s > maxRes) maxRes = r.Audit.MaxLocalNodeResidualM3s;
+                    double ae = Math.Abs(r.Audit.CumulativeMassBalanceErrorM3);
+                    if (ae > maxMassErr) maxMassErr = ae;
+                }
+            }
+
+            double totalPipeHl = 0.0, maxPipeQ = 0.0, pHydW = 0.0, pElecW = 0.0;
+            foreach (HydraulicStepResult r in last!.Values)
+            {
+                foreach (HydraulicLinkResult lk in r.Links)
+                {
+                    if (lk.Kind == HydraulicLinkKind.Pipe)
+                    {
+                        totalPipeHl += Math.Abs(lk.HeadLossM);
+                        double qh = Math.Abs(UnitConversions.FlowM3sToM3h(lk.FlowRateM3s));
+                        if (qh > maxPipeQ) maxPipeQ = qh;
+                    }
+                    else if (lk.Kind == HydraulicLinkKind.Pump)
+                    {
+                        pHydW += Math.Max(0.0, lk.HydraulicPowerW);
+                        pElecW += Math.Max(0.0, lk.ElectricalPowerW);
+                    }
+                }
+            }
+
+            double effPct = pElecW > 1e-3 ? (pHydW / pElecW) * 100.0 : 0.0;
+            double cumElecKwh = bundle.Engine.Networks.Sum(n => UnitConversions.JoulesToKilowattHours(n.CumulativeElectricalEnergyJ));
+            double cumHydKwh = bundle.Engine.Networks.Sum(n => UnitConversions.JoulesToKilowattHours(n.CumulativeHydraulicEnergyJ));
+
+            rows.Add(new M2ComplementaryPhysicsAuditRow(
+                bundle.Code, bundle.TitleEn, ticks, ticks * dt,
+                Math.Round(totalPipeHl, 4),
+                Math.Round(maxPipeQ, 2),
+                Math.Round(pHydW / 1000.0, 4),
+                Math.Round(pElecW / 1000.0, 4),
+                Math.Round(effPct, 2),
+                Math.Round(cumElecKwh, 6),
+                Math.Round(cumHydKwh, 6),
+                maxRes,
+                maxMassErr,
+                allConv,
+                allMass));
+        }
+
+        return rows;
+    }
+
+    private static void WriteM3Csv(string path, List<M3BenchmarkEntry> entries)
+    {
+        string full = Path.GetFullPath(path);
+        string? dir = Path.GetDirectoryName(full);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+        StringBuilder sb = new();
+        sb.AppendLine("caseId,equipmentCount,connectionCount,hydraulicNodes,hydraulicLinks,buildAndRouteMs,singlePlacementMs,singleRouteConnectMs,moveAndRerouteMs,undoRedoRoundTripMs,assistantValidationMs,bomGenerateMs,flowsheetDeriveMs,saveProjectMs,loadProjectMs,compileToIscMs,avgPhysicsTickMs,p95PhysicsTickMs,realtimeSpeedupX,allocKbPerTick,convFailures,maxLocalResM3s,maxMassErrM3,massConserved,bomRefCredits");
+        foreach (M3BenchmarkEntry e in entries)
+        {
+            sb.AppendLine(string.Join(",",
+                e.CaseId, e.EquipmentCount, e.ConnectionCount, e.HydraulicNodes, e.HydraulicLinks,
+                e.BuildAndRouteMs.ToString(CultureInfo.InvariantCulture),
+                e.SinglePlacementMs.ToString(CultureInfo.InvariantCulture),
+                e.SingleRouteConnectMs.ToString(CultureInfo.InvariantCulture),
+                e.MoveAndRerouteMs.ToString(CultureInfo.InvariantCulture),
+                e.UndoRedoRoundTripMs.ToString(CultureInfo.InvariantCulture),
+                e.AssistantValidationMs.ToString(CultureInfo.InvariantCulture),
+                e.BomGenerateMs.ToString(CultureInfo.InvariantCulture),
+                e.FlowsheetDeriveMs.ToString(CultureInfo.InvariantCulture),
+                e.SaveProjectMs.ToString(CultureInfo.InvariantCulture),
+                e.LoadProjectMs.ToString(CultureInfo.InvariantCulture),
+                e.CompileToIscMs.ToString(CultureInfo.InvariantCulture),
+                e.AvgPhysicsTickMs.ToString(CultureInfo.InvariantCulture),
+                e.P95PhysicsTickMs.ToString(CultureInfo.InvariantCulture),
+                e.RealtimeSpeedupX.ToString(CultureInfo.InvariantCulture),
+                e.AllocatedKbPerTick.ToString(CultureInfo.InvariantCulture),
+                e.ConvergenceFailures,
+                e.MaxLocalResidualM3s.ToString("E4", CultureInfo.InvariantCulture),
+                e.MaxMassErrorM3.ToString("E4", CultureInfo.InvariantCulture),
+                e.AllMassConserved,
+                e.BomReferenceCredits.ToString("F2", CultureInfo.InvariantCulture)));
+        }
+
+        File.WriteAllText(full, sb.ToString(), new UTF8Encoding(false));
+        Console.WriteLine($"M3CsvWritten   : {full}");
+    }
+
     private static void PrintUsage()
     {
-        Console.WriteLine("Industrial Empire SimulationLab CLI (M0 + M2):");
+        Console.WriteLine("Industrial Empire SimulationLab CLI (M0 + M2 + M3):");
         Console.WriteLine("  M0: [--seed <ulong>] [--ticks <int>] [--roundtrip-check] [--out <json>]");
         Console.WriteLine("  M2: [--m2-scenario <H01..H12|S1..S3|ALL>] [--m2-dt <sec>] [--m2-ticks <int>] [--m2-duration <sec>]");
         Console.WriteLine("      [--m2-equipments <int>] [--m2-networks <int>] [--m2-topology <independent|coupled>]");
         Console.WriteLine("      [--m2-command-every <ticks>] [--m2-bench] [--out <json>] [--csv-out <csv>]");
         Console.WriteLine("      [--m2-compare <fileA.json> <fileB.json>]");
+        Console.WriteLine("  M3: [--m3-bench] [--m2-ticks <int>] [--out <json>] [--csv-out <csv>] [--m3-audit-out <json>]");
     }
 }

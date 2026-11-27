@@ -59,5 +59,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/run-m2-inte
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/create-m1-backup.ps1 -TagName M2_0.3.0
 ```
 
+### M3 Engineering Workspace Verification & Launch (`0.4.0`)
+```powershell
+# Full M0 + M1 + M1.1 + M2 + M3 verification gate (68 xUnit tests + SimulationLab + Visual QA + Benchmarks)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/verify-m3.ps1 -Configuration Release
+
+# Launch interactive M3 Engineering Workspace directly in Godot 4.7.2 .NET (F4 toggles M3 Workspace <-> M2 Scenarios)
+.tools\godot-dotnet\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe --path src/IndustrialEmpire.Game --resolution 1600x900
+
+# Run M3 progressive headless editing/physics benchmarks + complementary M2 physics audit
+dotnet run --project tools/simulation_lab/IndustrialEmpire.SimulationLab/IndustrialEmpire.SimulationLab.csproj -c Release -- --m3-bench --out reports/benchmarks_m3/m3_headless_benchmarks.json --csv-out reports/benchmarks_m3/m3_headless_benchmarks.csv --m3-audit-out reports/benchmarks_m3/m2_complementary_physics_audit.json
+
+# Run integrated Godot M3 graphical + physics benchmarks (25 / 100 / 500 equipments)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/run-m3-benchmarks.ps1
+```
+
 ## Deferred Items (Not Installed Automatically)
 - **Godot 4.7.2 .NET Export Templates (`~1.15 GB`):** Remains deferred per user instruction; Windows standalone `.exe` export stays `BLOCKED` until authorized.
