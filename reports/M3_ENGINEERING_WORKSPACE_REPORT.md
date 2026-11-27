@@ -4,8 +4,8 @@
 - **Versão / Marco:** `0.4.0` — **M3 Engineering Workspace** (**Candidato a Revisão Humana**)
 - **Agente / Configuração Efetiva:** Google Antigravity — Gemini 4 Neon (High)
 - **Hardware de Referência:** Windows 11 Pro (`10.0.26300`), Intel Core i5-1135G7 (4C/8T), 7,74 GiB RAM, Intel Iris Xe Graphics (Vulkan `1.4.323`), Godot `4.7.2-stable .NET (Mono)`, `.NET SDK 10.0.401` (`net8.0`), Blender `4.5.9 LTS`, FFmpeg `9.0.2`
-- **Checkpoint Git M3:** `<PENDING_COMMIT_HASH>` / tag `v0.4.0-m3-candidate`
-- **Backup Limpo M3:** `backups/IndustrialEmpire_M3_0.4.0_backup.zip` (SHA-256: `<PENDING_BACKUP_SHA256>`)
+- **Checkpoint Git M3:** `c9da0ac` (`c9da0ac08af952b1af877125e41e73975a360e5c`) / tag `v0.4.0-m3-candidate`
+- **Backup Limpo M3:** `backups/IndustrialEmpire_M3_0.4.0_backup.zip` (`127,91 MB`, SHA-256: `3cd161583e3f2d6136d248c287e4e26d2bf7f65ccb0be1ddd0bdede97b7ae16b`)
 
 ---
 
