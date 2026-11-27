@@ -3,7 +3,7 @@
 - **Active Milestone:** M1 Art & Technology Pilot (`0.2.0` — **CANDIDATE FOR HUMAN ART APPROVAL; do NOT start M2 without authorization**)
 - **Last Verified Date:** 2026-11-27
 - **M0 Foundation Checkpoint:** `a106eca` (code/tests `d51d17c`)
-- **M1 Pilot Checkpoint Commit:** *(recorded on M1 commit)*
+- **M1 Pilot Checkpoint Commit:** `62d31d1` (`62d31d1e3f4ef78b123225d44a439d0008cb95f3`)
 - **Primary Agent / Effective Model:** Google Antigravity — Gemini 4 Neon (High)
 
 ## Objective (M1)

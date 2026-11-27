@@ -5,7 +5,7 @@
 - **Data de conclusão:** 2026-11-27
 - **Agente principal / Modelo efetivo:** Google Antigravity — **Gemini 4 Neon (High)** *(uso de cotas/tokens não verificável localmente — marcado como não verificado)*
 - **Checkpoint M0 de entrada (verificado antes de editar):** `a106eca` (`d51d17c` código/evidências)
-- **Checkpoint Git M1:** *(ver seção 14 — atualizado imediatamente após o commit principal)*
+- **Checkpoint Git M1 (implementação, assets, capturas e benchmarks):** `62d31d1` (`62d31d1e3f4ef78b123225d44a439d0008cb95f3`)
 - **Status técnico do M1:** **PASS** em todos os gates técnicos autorizados (`verify-m1.ps1` + `verify-m0.ps1` regressão + `11/11` xUnit + `19` capturas reais + `18` runs de benchmark sustentado + `47` assets auditados).
 - **Status artístico do M1:** **PENDING HUMAN APPROVAL** (`m1_human_pilot_approved = false` em `assets/ASSET_REGISTRY.json`).
 - **Bloqueio conhecido mantido (adiado por instrução do usuário):** Exportação standalone Windows `.exe` = **BLOCKED** (Export Templates Godot `4.7.2.stable.mono` não baixados neste marco).
@@ -227,8 +227,9 @@ Na pasta raiz do projeto (`Industrial Empire`), execute no PowerShell:
 - **Branch:** `main` (estritamente local, sem remoto)
 - **Baseline 0.1.0:** `2c836ed`
 - **Checkpoint M0 (`0.1.0`):** `a106eca` (`d51d17c`)
-- **Checkpoint M1 (`0.2.0` candidato):** *(atualizado imediatamente pós-commit)*
-- **Backup limpo restaurável (sem `.tools/`, `.godot/`, `bin/`, `obj/`, caches):** `backups/IndustrialEmpire_M1_0.2.0_backup.zip` (gerado via `tools/automation/create-m1-backup.ps1` com `git archive` + SHA-256).
+- **Checkpoint M1 (`0.2.0` candidato — código, assets, capturas e benchmarks):** `62d31d1` (`62d31d1e3f4ef78b123225d44a439d0008cb95f3`)
+- **Tag Git local:** `v0.2.0-m1-candidate`
+- **Backup limpo restaurável (sem `.tools/`, `.godot/`, `bin/`, `obj/`, caches):** `backups/IndustrialEmpire_M1_0.2.0_backup.zip` (`~49,6 MB`, gerado via `tools/automation/create-m1-backup.ps1` com `git archive` + SHA-256).
 - **Como restaurar:**
   - Via Git: `git checkout <commit_m1>` (ou criar branch `git checkout -b restore-m1 <commit_m1>`).
   - Via Backup ZIP: extrair `backups/IndustrialEmpire_M1_0.2.0_backup.zip` em pasta limpa e seguir `docs/development/SETUP.md` para restaurar `.tools/godot-dotnet/` e `.tools/blender/` se necessário.
