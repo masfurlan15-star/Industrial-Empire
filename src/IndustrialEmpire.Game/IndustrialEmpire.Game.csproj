@@ -1,0 +1,12 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>IndustrialEmpire.Game</RootNamespace>
+    <AssemblyName>IndustrialEmpire.Game</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\IndustrialEmpire.Core\IndustrialEmpire.Core.csproj" />
+    <ProjectReference Include="..\IndustrialEmpire.Application\IndustrialEmpire.Application.csproj" />
+  </ItemGroup>
+</Project>

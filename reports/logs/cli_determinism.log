@@ -1,0 +1,39 @@
+﻿=== SimulationLab CLI Determinism Run #1 (seed=20261127, ticks=120) ===
+Industrial Empire — SimulationLab CLI (M0 Foundation Fixture)
+Fixture        : M0 Technical Probe (Non-Physical Fixture)
+SchemaVersion  : 0.1.0-m0-experimental
+Seed           : 20261127
+Tick           : 120 (Elapsed: 120.0 s)
+InvariantsValid: True
+Events         : 2
+CanonicalDigest: a8764b6ec8585fea0fa3409abe5e208312d39ef573a150ef1931082bd24e1ad6
+  - m0.asset.pump_probe_01 [Running] ticks=120 wear=0.0600 volM3=3.964083
+  - m0.asset.valve_probe_01 [Standby] ticks=0 wear=0.0000 volM3=0.000000
+
+=== SimulationLab CLI Determinism Run #2 (seed=20261127, ticks=120) ===
+Industrial Empire — SimulationLab CLI (M0 Foundation Fixture)
+Fixture        : M0 Technical Probe (Non-Physical Fixture)
+SchemaVersion  : 0.1.0-m0-experimental
+Seed           : 20261127
+Tick           : 120 (Elapsed: 120.0 s)
+InvariantsValid: True
+Events         : 2
+CanonicalDigest: a8764b6ec8585fea0fa3409abe5e208312d39ef573a150ef1931082bd24e1ad6
+  - m0.asset.pump_probe_01 [Running] ticks=120 wear=0.0600 volM3=3.964083
+  - m0.asset.valve_probe_01 [Standby] ticks=0 wear=0.0000 volM3=0.000000
+
+=== SimulationLab CLI Experimental Round-Trip Check ===
+Industrial Empire — SimulationLab CLI (M0 Foundation Fixture)
+Fixture        : M0 Technical Probe (Non-Physical Fixture)
+SchemaVersion  : 0.1.0-m0-experimental
+Seed           : 20261127
+Tick           : 130 (Elapsed: 130.0 s)
+InvariantsValid: True
+Events         : 2
+CanonicalDigest: 712f6f9c5ee7bad06586105fdc98d4ac12b4886012da56a2d1d82a77adc70785
+RoundTripCheck : PASS (experimental json-m0-experimental)
+  - m0.asset.pump_probe_01 [Running] ticks=130 wear=0.0650 volM3=4.293518
+  - m0.asset.valve_probe_01 [Standby] ticks=0 wear=0.0000 volM3=0.000000
+
+CLI_DETERMINISM_DIGEST=a8764b6ec8585fea0fa3409abe5e208312d39ef573a150ef1931082bd24e1ad6
+CLI_DETERMINISM_STATUS=PASS

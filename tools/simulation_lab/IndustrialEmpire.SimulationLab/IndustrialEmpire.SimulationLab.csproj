@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>IndustrialEmpire.SimulationLab</RootNamespace>
+    <AssemblyName>IndustrialEmpire.SimulationLab</AssemblyName>
+    <Description>Headless CLI runner for Industrial Simulation Core and Application verification.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\IndustrialEmpire.Core\IndustrialEmpire.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\IndustrialEmpire.Application\IndustrialEmpire.Application.csproj" />
+  </ItemGroup>
+</Project>

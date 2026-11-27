@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>IndustrialEmpire.Application</RootNamespace>
+    <AssemblyName>IndustrialEmpire.Application</AssemblyName>
+    <Description>Application orchestration, command/query boundary, and persistence ports for Industrial Empire.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\IndustrialEmpire.Core\IndustrialEmpire.Core.csproj" />
+  </ItemGroup>
+</Project>

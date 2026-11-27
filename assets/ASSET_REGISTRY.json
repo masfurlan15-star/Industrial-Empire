@@ -1,0 +1,45 @@
+{
+  "schema_version": "0.1.0-m0",
+  "project": "Industrial Empire",
+  "m1_human_pilot_approved": false,
+  "policy_note": "M0 Foundation scaffolding only. Zero distributable art assets are registered or approved. Mass asset production is blocked until human approval of the M1 in-engine pilot.",
+  "required_asset_fields": [
+    "asset_id",
+    "type",
+    "family",
+    "source_kind",
+    "source_url",
+    "creator",
+    "license_id",
+    "license_url",
+    "license_evidence_path",
+    "retrieved_at",
+    "attribution",
+    "commercial_use_verified",
+    "redistribution_constraints",
+    "source_hash",
+    "derived_from",
+    "tool_version",
+    "generation_notes",
+    "changes",
+    "runtime_path",
+    "review_status",
+    "reviewer",
+    "review_date",
+    "qa_evidence",
+    "performance_notes"
+  ],
+  "allowed_source_kinds": [
+    "original",
+    "procedural",
+    "external",
+    "AI-assisted"
+  ],
+  "allowed_review_statuses": [
+    "placeholder",
+    "candidate",
+    "approved",
+    "rejected"
+  ],
+  "assets": []
+}
