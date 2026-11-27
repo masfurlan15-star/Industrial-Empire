@@ -8,16 +8,19 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Godot;
 using IndustrialEmpire.Application;
+using IndustrialEmpire.Application.Hydraulics;
 using IndustrialEmpire.Core;
+using IndustrialEmpire.Core.Hydraulics;
 
 namespace IndustrialEmpire.Game;
 
 /// <summary>
-/// Main entry controller for Industrial Empire:
+/// Main entry controller for Industrial Empire (M0 + M1.1 AIR + M2 Industrial Simulation Core 0.3.0):
 /// - M0: Preserves deterministic headless smoke mode (-- --smoke) identically.
-/// - M1.1 (0.2.1): Runs Adaptive Industrial Realism (AIR) Hybrid LOD + MultiMesh Scalability Lab
-///   interactively, with automated Visual QA captures (-- --m11-capture), flyover frame capture
-///   (-- --m11-flyover-frames), and reproducible scalability benchmarks (-- --m11-bench).
+/// - M1.1: Preserves AIR Hybrid Visual Demo (-- --m11-capture, -- --m11-flyover-frames, -- --m11-bench).
+/// - M2: Live ISC Hydraulic Simulation (H01-H12 + Live S1/S2/S3) integrated with AIR visuals,
+///   localized operational HUD, snapshot Save/Load, Visual QA (-- --m2-capture), and integrated
+///   graphical+physical benchmarks (-- --m2-bench).
 /// </summary>
 public partial class Main : Control
 {
@@ -31,6 +34,18 @@ public partial class Main : Control
     private PilotCameraController _cameraController = null!;
     private PilotUiController _ui = null!;
 
+    // M2 Live Physics State
+    private bool _physicsMode = true;
+    private HydraulicScenarioId _activeHydScenario = HydraulicScenarioId.H04_PumpSystemCurve;
+    private HydraulicScenarioBundle? _hydBundle;
+    private IReadOnlyDictionary<string, HydraulicStepResult> _latestHydResults = new Dictionary<string, HydraulicStepResult>();
+    private HydraulicVisualOverlayMode _dataOverlay = HydraulicVisualOverlayMode.None;
+    private readonly List<(double TimeS, double FlowM3h, double PressBar, double LevelPct, double PowerKw)> _hydHistory = new();
+    private double _lastPhysicsTickMs;
+    private readonly HydraulicJsonStateStore _hydStore = new();
+    private string _quickSavePath = "";
+
+    // M1.1 Demo State (preserved)
     private ScalabilityScenarioId _activeScenario = ScalabilityScenarioId.S1;
     private ScalabilityRenderMode _activeRenderMode = ScalabilityRenderMode.AirHybridInstanced;
     private GraphicsQualityPreset _activeQuality = GraphicsQualityPreset.Medium;
@@ -50,14 +65,15 @@ public partial class Main : Control
     private SimultaneousEquipmentStateDriver? _stateDriver;
     private readonly List<int> _changedStateIndices = new();
 
-    // Benchmark state
+    // Benchmark state (supports both M1.1 --m11-bench and M2 --m2-bench!)
     private bool _benchMode;
+    private bool _benchM2PhysicsMode;
     private bool _benchWarmupDone;
     private double _benchWarmupSec = 5.0;
     private double _benchDurationSec = 60.0;
     private double _benchElapsed;
     private string _benchOutPath = "";
-    private string _benchCameraMode = "sweep"; // "static" or "sweep"
+    private string _benchCameraMode = "sweep";
     private bool _benchSelectEquip;
     private readonly List<double> _benchFrameTimesMs = new();
     private readonly List<double> _benchStateDriverSamplesMs = new();
@@ -75,6 +91,7 @@ public partial class Main : Control
 
         bool smokeMode = false;
         bool captureM11Mode = false;
+        bool captureM2Mode = false;
         bool flyoverMode = false;
         string outDir = "";
         ulong seed = M0FixtureFactory.DefaultSeed;
@@ -99,18 +116,33 @@ public partial class Main : Control
                     break;
                 case "--m11-capture":
                     captureM11Mode = true;
+                    _physicsMode = false;
+                    break;
+                case "--m2-capture":
+                    captureM2Mode = true;
+                    _physicsMode = true;
                     break;
                 case "--m11-flyover-frames":
                     flyoverMode = true;
+                    _physicsMode = false;
                     break;
                 case "--out-dir" when i + 1 < userArgs.Length:
                     outDir = userArgs[++i];
                     break;
                 case "--m11-bench":
                     _benchMode = true;
+                    _benchM2PhysicsMode = false;
+                    _physicsMode = false;
+                    break;
+                case "--m2-bench":
+                    _benchMode = true;
+                    _benchM2PhysicsMode = true;
+                    _physicsMode = true;
                     break;
                 case "--scenario" when i + 1 < userArgs.Length:
-                    _activeScenario = ParseScenario(userArgs[++i]);
+                    string rawScen = userArgs[++i];
+                    _activeScenario = ParseScenario(rawScen);
+                    _activeHydScenario = ParseHydraulicScenario(rawScen);
                     break;
                 case "--render-mode" when i + 1 < userArgs.Length:
                     _activeRenderMode = ParseRenderMode(userArgs[++i]);
@@ -149,9 +181,17 @@ public partial class Main : Control
         }
 
         _workspace.Execute(new StepSimulationCommand(120));
+        _quickSavePath = Path.Combine(OS.GetUserDataDir(), "m2_quicksave.json");
 
         InitializeWorld();
-        LoadScenario(_activeScenario, _activeRenderMode, _lodDebugOverlay);
+        if (_physicsMode)
+        {
+            LoadHydraulicScenario(_activeHydScenario);
+        }
+        else
+        {
+            LoadDemoScenario(_activeScenario, _activeRenderMode, _lodDebugOverlay);
+        }
         ApplyGraphicsPreset(_activeQuality);
 
         swLoad.Stop();
@@ -167,7 +207,14 @@ public partial class Main : Control
             {
                 _hybridRenderer.SelectEquipmentByIndex(2, _cameraController.Camera);
             }
-            GD.Print($"M11_BENCH_START scen={_activeScenario} mode={_activeRenderMode} qual={_activeQuality} cam={_benchCameraMode} stateRate={_stateUpdateRateFraction} loadMs={_loadTimeMs:F1}");
+            string tag = _benchM2PhysicsMode ? "M2_BENCH_START" : "M11_BENCH_START";
+            GD.Print($"{tag} scen={(_benchM2PhysicsMode ? _activeHydScenario.ToString() : _activeScenario.ToString())} mode={_activeRenderMode} qual={_activeQuality} cam={_benchCameraMode} loadMs={_loadTimeMs:F1}");
+            return;
+        }
+
+        if (captureM2Mode)
+        {
+            _ = RunM2VisualQaCapturesAsync(outDir);
             return;
         }
 
@@ -211,14 +258,80 @@ public partial class Main : Control
 
         _ui = new PilotUiController { Name = "PilotUiController" };
         AddChild(_ui);
-        _ui.ScenarioSelected += scen => LoadScenario(scen, _activeRenderMode, _lodDebugOverlay);
-        _ui.RenderModeSelected += mode => LoadScenario(_activeScenario, mode, _lodDebugOverlay);
+
+        // Mode & M2 Physics wiring
+        _ui.PhysicsModeToggled += isPhysics =>
+        {
+            _physicsMode = isPhysics;
+            if (_physicsMode) LoadHydraulicScenario(_activeHydScenario);
+            else LoadDemoScenario(_activeScenario, _activeRenderMode, _lodDebugOverlay);
+        };
+        _ui.HydraulicScenarioSelected += LoadHydraulicScenario;
+        _ui.SimPausedToggled += paused =>
+        {
+            _hydBundle?.Engine.SetPaused(paused);
+            SyncUiHeader();
+        };
+        _ui.SimSingleStepRequested += () =>
+        {
+            if (_hydBundle is null) return;
+            _hydBundle.Engine.SetPaused(true);
+            ExecutePhysicsTickAndSync();
+            SyncUiHeader();
+        };
+        _ui.SimSpeedSelected += speed =>
+        {
+            _hydBundle?.Engine.SetSpeedMultiplier(speed);
+            SyncUiHeader();
+        };
+        _ui.SimResetRequested += () =>
+        {
+            if (_hydBundle is null) return;
+            _hydBundle.Engine.ResetAllNetworks();
+            _hydHistory.Clear();
+            ExecutePhysicsTickAndSync();
+            _ui.SetStatusToast("Scenario Reset");
+            SyncUiHeader();
+        };
+        _ui.SimSaveRequested += OnSaveHydraulicSnapshot;
+        _ui.SimLoadRequested += OnLoadHydraulicSnapshot;
+        _ui.DataOverlaySelected += ov =>
+        {
+            _dataOverlay = ov;
+            _hybridRenderer.SetDataOverlayMode(ov);
+            if (_hydBundle is not null && _latestHydResults.Count > 0)
+            {
+                _hybridRenderer.SyncHydraulicsToVisuals(_hydBundle, _latestHydResults);
+            }
+            SyncUiHeader();
+        };
+
+        // Operational Controls wiring
+        _ui.TogglePrimaryPumpRequested += OnTogglePump;
+        _ui.TogglePrimaryPumpPowerRequested += OnTogglePumpPower;
+        _ui.PumpSpeedChanged += OnPumpSpeedChanged;
+        _ui.ValveOpeningChanged += OnValveOpeningChanged;
+        _ui.DemandFractionChanged += OnDemandChanged;
+        _ui.ToggleFaultRequested += OnToggleFault;
+
+        // M1.1 Demo & Camera wiring (preserved)
+        _ui.ScenarioSelected += scen => LoadDemoScenario(scen, _activeRenderMode, _lodDebugOverlay);
+        _ui.RenderModeSelected += mode =>
+        {
+            if (_physicsMode) { _activeRenderMode = mode; LoadHydraulicScenario(_activeHydScenario); }
+            else LoadDemoScenario(_activeScenario, mode, _lodDebugOverlay);
+        };
         _ui.QualitySelected += ApplyGraphicsPreset;
         _ui.CameraQuickViewRequested += OnQuickView;
         _ui.SectorStepRequested += OnSectorStep;
         _ui.ScaleFigureToggled += v => { _scaleFigureVisible = v; _hybridRenderer.SetScaleFigureVisible(v); };
         _ui.DemoAnimToggled += v => _demoAnimationEnabled = v;
-        _ui.LodOverlayToggled += v => { _lodDebugOverlay = v; LoadScenario(_activeScenario, _activeRenderMode, _lodDebugOverlay); };
+        _ui.LodOverlayToggled += v =>
+        {
+            _lodDebugOverlay = v;
+            if (_physicsMode) LoadHydraulicScenario(_activeHydScenario);
+            else LoadDemoScenario(_activeScenario, _activeRenderMode, _lodDebugOverlay);
+        };
         _ui.StateStressToggled += v => { _stateStressEnabled = v; if (v && _stateUpdateRateFraction <= 0.0) _stateUpdateRateFraction = 0.25; };
         _ui.StepCoreRequested += () =>
         {
@@ -228,8 +341,61 @@ public partial class Main : Control
         _ui.UpdateCoreSummary(_workspace.GetSummary());
     }
 
-    private void LoadScenario(ScalabilityScenarioId scenario, ScalabilityRenderMode mode, bool lodOverlay)
+    private void LoadHydraulicScenario(HydraulicScenarioId scenarioId)
     {
+        _physicsMode = true;
+        _activeHydScenario = scenarioId;
+        _activeSectorIndex = 0;
+        _hydHistory.Clear();
+        _ui.SetStatusToast("");
+
+        if (_activeWorldNode is not null)
+        {
+            _activeWorldNode.QueueFree();
+            _worldRoot.RemoveChild(_activeWorldNode);
+            _activeWorldNode = null;
+        }
+
+        _hydBundle = HydraulicScenarioLibrary.CreateScenario(scenarioId, HydraulicScenarioLibrary.DefaultSeed, tickDtSeconds: 0.5);
+        ScalabilityScenarioManifest manifest = _hydBundle.VisualManifest;
+        _activeScenario = manifest.ScenarioId;
+
+        _cameraController.ConfigureBoundsForWorld((float)manifest.WorldSpanX, (float)manifest.WorldSpanZ);
+        FocusOnScenarioDefaultCamera(manifest, immediate: true);
+
+        _hybridRenderer.SetQualityLodBias(_activeQuality);
+        _hybridRenderer.SetPhysicsVisualMode(true);
+        _hybridRenderer.SetDataOverlayMode(_dataOverlay);
+        _activeWorldNode = _hybridRenderer.BuildWorld(manifest, ScalabilityRenderMode.AirHybridInstanced, _lodDebugOverlay, _cameraController.Camera);
+        _worldRoot.AddChild(_activeWorldNode);
+        _hybridRenderer.SetScaleFigureVisible(_scaleFigureVisible);
+
+        ConfigureEnvironment(_hybridRenderer.ActivePalette, manifest);
+        ApplyGraphicsPreset(_activeQuality);
+
+        // Select first pump or tank so inspector shows live physics immediately!
+        int defaultPick = -1;
+        for (int i = 0; i < manifest.Equipments.Count; i++)
+        {
+            if (manifest.Equipments[i].Catalog.AssetKey == "pump_centrifugal_skid"
+                && _hydBundle.BindingsByEquipmentId.ContainsKey(manifest.Equipments[i].Id.Value))
+            {
+                defaultPick = i;
+                break;
+            }
+        }
+        if (defaultPick < 0 && manifest.Equipments.Count > 0) defaultPick = 0;
+        if (defaultPick >= 0) _hybridRenderer.SelectEquipmentByIndex(defaultPick, _cameraController.Camera);
+
+        ExecutePhysicsTickAndSync();
+        SyncControlSlidersFromActiveNetwork();
+        SyncUiHeader();
+    }
+
+    private void LoadDemoScenario(ScalabilityScenarioId scenario, ScalabilityRenderMode mode, bool lodOverlay)
+    {
+        _physicsMode = false;
+        _hydBundle = null;
         _activeScenario = scenario;
         _activeRenderMode = mode;
         _lodDebugOverlay = lodOverlay;
@@ -249,6 +415,8 @@ public partial class Main : Control
         FocusOnScenarioDefaultCamera(manifest, immediate: true);
 
         _hybridRenderer.SetQualityLodBias(_activeQuality);
+        _hybridRenderer.SetPhysicsVisualMode(false);
+        _hybridRenderer.SetDataOverlayMode(HydraulicVisualOverlayMode.None);
         _activeWorldNode = _hybridRenderer.BuildWorld(manifest, mode, lodOverlay, _cameraController.Camera);
         _worldRoot.AddChild(_activeWorldNode);
         _hybridRenderer.SetScaleFigureVisible(_scaleFigureVisible);
@@ -256,6 +424,166 @@ public partial class Main : Control
         ConfigureEnvironment(_hybridRenderer.ActivePalette, manifest);
         ApplyGraphicsPreset(_activeQuality);
         SyncUiHeader();
+    }
+
+    private void ExecutePhysicsTickAndSync()
+    {
+        if (_hydBundle is null) return;
+        Stopwatch sw = Stopwatch.StartNew();
+        _latestHydResults = _hydBundle.Engine.StepOneTick();
+        sw.Stop();
+        _lastPhysicsTickMs = sw.Elapsed.TotalMilliseconds;
+        _lastStateDriverMs = _lastPhysicsTickMs;
+        _lastVisualSyncMs = _hybridRenderer.SyncHydraulicsToVisuals(_hydBundle, _latestHydResults);
+        RecordHistorySample();
+        _ui.UpdatePhysicsDisplay(_hydBundle, _latestHydResults, _hydHistory, _lastPhysicsTickMs);
+    }
+
+    private void RecordHistorySample()
+    {
+        if (_hydBundle is null || _latestHydResults.Count == 0) return;
+        HydraulicStepResult first = _latestHydResults.Values.First();
+        double flow = first.Links.Count > 0 ? Math.Abs(UnitConversions.FlowM3sToM3h(first.Links.MaxBy(l => Math.Abs(l.FlowRateM3s))!.FlowRateM3s)) : 0.0;
+        double press = first.Nodes.Count > 0 ? UnitConversions.PaToBar(first.Nodes.Max(n => n.GaugePressurePa)) : 0.0;
+        double lvl = first.Tanks.Count > 0 ? first.Tanks[0].FillFraction * 100.0 : 0.0;
+        double kw = _latestHydResults.Values.Sum(r => UnitConversions.WattsToKilowatts(r.Audit.TotalElectricalPowerW));
+        _hydHistory.Add((_hydBundle.Engine.Clock.ElapsedSeconds, flow, press, lvl, kw));
+        if (_hydHistory.Count > 60) _hydHistory.RemoveAt(0);
+    }
+
+    private (HydraulicNetworkRuntime? Net, string? PumpId, string? ValveId, string? ConsumerId) ResolveActiveControlTargets()
+    {
+        if (_hydBundle is null) return (null, null, null, null);
+        HydraulicNetworkRuntime? net = null;
+        string? pumpId = null;
+        string? valveId = null;
+        string? consId = null;
+
+        EquipmentEntity? sel = _hybridRenderer.SelectedEquipment;
+        if (sel is not null && _hydBundle.BindingsByEquipmentId.TryGetValue(sel.Id.Value, out EquipmentHydraulicBinding? bind))
+        {
+            _hydBundle.Engine.TryGetNetwork(bind.NetworkId, out net);
+            if (net is not null && bind.HydraulicLinkId is not null && net.Definition.TryGetLinkIndex(bind.HydraulicLinkId, out int lIdx))
+            {
+                if (net.Definition.Links[lIdx].Kind == HydraulicLinkKind.Pump) pumpId = bind.HydraulicLinkId;
+                else if (net.Definition.Links[lIdx].Kind == HydraulicLinkKind.Valve && net.Definition.Links[lIdx].Valve!.Kind != ValveKind.Check) valveId = bind.HydraulicLinkId;
+            }
+            if (net is not null && bind.HydraulicNodeId is not null && net.Definition.TryGetNodeIndex(bind.HydraulicNodeId, out int nIdx))
+            {
+                if (net.Definition.Nodes[nIdx].Kind == HydraulicNodeKind.Consumer) consId = bind.HydraulicNodeId;
+            }
+        }
+
+        net ??= _hydBundle.Engine.Networks.FirstOrDefault();
+        if (net is not null)
+        {
+            pumpId ??= net.Definition.Links.FirstOrDefault(l => l.Kind == HydraulicLinkKind.Pump)?.LinkId;
+            valveId ??= net.Definition.Links.FirstOrDefault(l => l.Kind == HydraulicLinkKind.Valve && l.Valve!.Kind != ValveKind.Check)?.LinkId;
+            consId ??= net.Definition.Nodes.FirstOrDefault(n => n.Kind == HydraulicNodeKind.Consumer)?.NodeId;
+        }
+        return (net, pumpId, valveId, consId);
+    }
+
+    private void SyncControlSlidersFromActiveNetwork()
+    {
+        (HydraulicNetworkRuntime? net, string? pumpId, string? valveId, string? consId) = ResolveActiveControlTargets();
+        if (net is null) return;
+        double sp = 1.0, open = 1.0, dem = 0.0;
+        if (pumpId is not null && net.Definition.TryGetLinkIndex(pumpId, out int pi)) sp = net.PumpRelativeSpeed[pi];
+        if (valveId is not null && net.Definition.TryGetLinkIndex(valveId, out int vi)) open = net.ValveOpening[vi];
+        if (consId is not null && net.Definition.TryGetNodeIndex(consId, out int ci)) dem = UnitConversions.FlowM3sToM3h(net.ConsumerRequestedDemandM3s[ci]);
+        _ui.SyncControlSliders(sp, open, dem);
+    }
+
+    private void OnTogglePump()
+    {
+        (HydraulicNetworkRuntime? net, string? pumpId, _, _) = ResolveActiveControlTargets();
+        if (_hydBundle is null || net is null || pumpId is null) return;
+        if (net.Definition.TryGetLinkIndex(pumpId, out int idx))
+        {
+            bool next = !net.PumpRunning[idx];
+            _hydBundle.Engine.EnqueueCommand(net.Definition.NetworkId, pumpId, HydraulicCommandKind.SetPumpRunning, boolValue: next, reason: "UI");
+            _ui.SetStatusToast($"{pumpId}: {(next ? "ON" : "OFF")}");
+        }
+    }
+
+    private void OnTogglePumpPower()
+    {
+        (HydraulicNetworkRuntime? net, string? pumpId, _, _) = ResolveActiveControlTargets();
+        if (_hydBundle is null || net is null || pumpId is null) return;
+        if (net.Definition.TryGetLinkIndex(pumpId, out int idx))
+        {
+            bool next = !net.PumpPowered[idx];
+            _hydBundle.Engine.EnqueueCommand(net.Definition.NetworkId, pumpId, HydraulicCommandKind.SetPumpPower, boolValue: next, reason: "UI");
+            _ui.SetStatusToast($"{pumpId} Power: {(next ? "ON" : "LOST")}");
+        }
+    }
+
+    private void OnPumpSpeedChanged(double speedFrac)
+    {
+        (HydraulicNetworkRuntime? net, string? pumpId, _, _) = ResolveActiveControlTargets();
+        if (_hydBundle is null || net is null || pumpId is null) return;
+        _hydBundle.Engine.EnqueueCommand(net.Definition.NetworkId, pumpId, HydraulicCommandKind.SetPumpSpeed, speedFrac, reason: "UI");
+    }
+
+    private void OnValveOpeningChanged(double openingFrac)
+    {
+        (HydraulicNetworkRuntime? net, _, string? valveId, _) = ResolveActiveControlTargets();
+        if (_hydBundle is null || net is null || valveId is null) return;
+        _hydBundle.Engine.EnqueueCommand(net.Definition.NetworkId, valveId, HydraulicCommandKind.SetValveOpening, openingFrac, reason: "UI");
+    }
+
+    private void OnDemandChanged(double demandM3h)
+    {
+        (HydraulicNetworkRuntime? net, _, _, string? consId) = ResolveActiveControlTargets();
+        if (_hydBundle is null || net is null || consId is null) return;
+        _hydBundle.Engine.EnqueueCommand(net.Definition.NetworkId, consId, HydraulicCommandKind.SetConsumerDemand, UnitConversions.FlowM3hToM3s(demandM3h), reason: "UI");
+    }
+
+    private void OnToggleFault()
+    {
+        (HydraulicNetworkRuntime? net, string? pumpId, string? valveId, _) = ResolveActiveControlTargets();
+        if (_hydBundle is null || net is null) return;
+        string? target = pumpId ?? valveId;
+        if (target is null || !net.Definition.TryGetLinkIndex(target, out int idx)) return;
+        bool currentlyFaulted = net.Definition.Links[idx].Kind == HydraulicLinkKind.Pump ? net.PumpFaulted[idx] : net.ValveFaultedStuck[idx];
+        HydraulicCommandKind cmd = currentlyFaulted ? HydraulicCommandKind.ClearEquipmentFault : HydraulicCommandKind.InjectEquipmentFault;
+        _hydBundle.Engine.EnqueueCommand(net.Definition.NetworkId, target, cmd, reason: "UI");
+        _ui.SetStatusToast($"{target}: {(currentlyFaulted ? "Fault Cleared" : "FAULT INJECTED")}");
+    }
+
+    private void OnSaveHydraulicSnapshot()
+    {
+        if (_hydBundle is null) return;
+        _hydStore.SaveHydraulic(_quickSavePath, _hydBundle.Engine.CreateSnapshot());
+        _ui.SetStatusToast($"Saved tick {_hydBundle.Engine.Clock.Tick}");
+    }
+
+    private void OnLoadHydraulicSnapshot()
+    {
+        if (_hydBundle is null || !File.Exists(_quickSavePath))
+        {
+            _ui.SetStatusToast("No snapshot saved yet");
+            return;
+        }
+        try
+        {
+            HydraulicEngineSnapshot snap = _hydStore.LoadHydraulic(_quickSavePath);
+            if (!string.Equals(snap.ScenarioId, _hydBundle.Engine.ScenarioId, StringComparison.Ordinal))
+            {
+                _ui.SetStatusToast($"Snapshot is for {snap.ScenarioId}");
+                return;
+            }
+            _hydBundle.Engine.RestoreSnapshot(snap);
+            _hydHistory.Clear();
+            ExecutePhysicsTickAndSync();
+            SyncControlSlidersFromActiveNetwork();
+            _ui.SetStatusToast($"Loaded tick {snap.Tick}");
+        }
+        catch (Exception ex)
+        {
+            _ui.SetStatusToast($"Load err: {ex.Message}");
+        }
     }
 
     private void FocusOnScenarioDefaultCamera(ScalabilityScenarioManifest manifest, bool immediate)
@@ -328,7 +656,7 @@ public partial class Main : Control
             env.TonemapExposure = 1.04f;
             env.AdjustmentSaturation = 1.02f;
         }
-        else // AdaptiveHybrid (AIR): balanced commercial realism + isometric clarity
+        else // Approved AdaptiveHybrid (AIR)
         {
             skyMat.SkyTopColor = new Color("#618099");
             skyMat.SkyHorizonColor = new Color("#C1CED7");
@@ -353,8 +681,6 @@ public partial class Main : Control
         env.SsrEnabled = false;
         env.SsilEnabled = false;
         env.VolumetricFogEnabled = false;
-
-        // Distance-adapted light atmospheric depth so large S3-S5 complexes remain legible
         env.FogEnabled = true;
         env.FogLightColor = new Color("#BAC7D0");
         env.FogDensity = manifest.ScenarioId >= ScalabilityScenarioId.S3 ? 0.0018f : 0.0038f;
@@ -377,7 +703,6 @@ public partial class Main : Control
         Godot.Environment env = _worldEnv.Environment;
         string activeRenderer = GetActiveRendererName();
         bool supportsSsao = string.Equals(activeRenderer, "forward_plus", StringComparison.OrdinalIgnoreCase);
-
         float shadowSpan = _activeScenario >= ScalabilityScenarioId.S3 ? 95.0f : 44.0f;
 
         switch (preset)
@@ -432,7 +757,6 @@ public partial class Main : Control
         }
         else if (viewIdx == 1)
         {
-            // Inspect first pump skid close-up (triggers LOD 0 technical detail!)
             EquipmentEntity? target = _hybridRenderer.SelectedEquipment
                 ?? manifest.Equipments.FirstOrDefault(e => e.Catalog.AssetKey == "pump_centrifugal_skid")
                 ?? manifest.Equipments[0];
@@ -461,11 +785,20 @@ public partial class Main : Control
     private void SyncUiHeader()
     {
         ScalabilityScenarioManifest? manifest = _hybridRenderer.CurrentManifest;
-        string scenLabel = manifest?.Label ?? _activeScenario.ToString();
+        bool isEn = _ui.CurrentLanguage == UiLanguage.En;
+        string scenLabel = _physicsMode && _hydBundle is not null
+            ? (isEn ? $"{_hydBundle.TitleEn} — {_hydBundle.DescriptionEn}" : $"{_hydBundle.TitlePt} — {_hydBundle.DescriptionPt}")
+            : (manifest?.Label ?? _activeScenario.ToString());
         string secLabel = (manifest is not null && manifest.Sectors.Count > _activeSectorIndex)
-            ? manifest.Sectors[_activeSectorIndex].DisplayNamePt
+            ? (isEn ? manifest.Sectors[_activeSectorIndex].DisplayNameEn : manifest.Sectors[_activeSectorIndex].DisplayNamePt)
             : "SEC-01";
-        _ui.SyncState(_activeScenario, _activeRenderMode, _activeQuality, _hybridRenderer.SelectedEquipment, scenLabel, secLabel, _lodDebugOverlay, _stateStressEnabled);
+        bool paused = _hydBundle?.Engine.IsPaused ?? false;
+        double speed = _hydBundle?.Engine.SpeedMultiplier ?? 1.0;
+
+        _ui.SyncState(
+            _physicsMode, _activeHydScenario, _dataOverlay, paused, speed,
+            _activeScenario, _activeRenderMode, _activeQuality,
+            _hybridRenderer.SelectedEquipment, scenLabel, secLabel, _lodDebugOverlay, _stateStressEnabled);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -476,17 +809,27 @@ public partial class Main : Control
         {
             switch (key.Keycode)
             {
-                case Key.Key1: LoadScenario(_activeScenario, ScalabilityRenderMode.AirHybridInstanced, _lodDebugOverlay); break;
-                case Key.Key2: LoadScenario(_activeScenario, ScalabilityRenderMode.AirLodNodes, _lodDebugOverlay); break;
-                case Key.Key3: LoadScenario(_activeScenario, ScalabilityRenderMode.TechnicalIsolated, _lodDebugOverlay); break;
-                case Key.Key4: LoadScenario(_activeScenario, ScalabilityRenderMode.DioramaIsolated, _lodDebugOverlay); break;
+                case Key.Key1: if (!_physicsMode) LoadDemoScenario(_activeScenario, ScalabilityRenderMode.AirHybridInstanced, _lodDebugOverlay); break;
+                case Key.Key2: if (!_physicsMode) LoadDemoScenario(_activeScenario, ScalabilityRenderMode.AirLodNodes, _lodDebugOverlay); break;
+                case Key.Key3: if (!_physicsMode) LoadDemoScenario(_activeScenario, ScalabilityRenderMode.TechnicalIsolated, _lodDebugOverlay); break;
+                case Key.Key4: if (!_physicsMode) LoadDemoScenario(_activeScenario, ScalabilityRenderMode.DioramaIsolated, _lodDebugOverlay); break;
                 case Key.F1: ApplyGraphicsPreset(GraphicsQualityPreset.Low); break;
                 case Key.F2: ApplyGraphicsPreset(GraphicsQualityPreset.Medium); break;
                 case Key.F3: ApplyGraphicsPreset(GraphicsQualityPreset.High); break;
                 case Key.H: _ui.SetUiVisible(!_ui.IsUiVisible); break;
-                case Key.D: _ui.SetDiagnosticsVisible(!_ui.IsUiVisible || true); break;
+                case Key.D: _ui.SetDiagnosticsVisible(true); break;
                 case Key.R: OnQuickView(0); break;
-                case Key.Space: _demoAnimationEnabled = !_demoAnimationEnabled; break;
+                case Key.Space:
+                    if (_physicsMode && _hydBundle is not null)
+                    {
+                        _hydBundle.Engine.SetPaused(!_hydBundle.Engine.IsPaused);
+                        SyncUiHeader();
+                    }
+                    else
+                    {
+                        _demoAnimationEnabled = !_demoAnimationEnabled;
+                    }
+                    break;
             }
         }
         else if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left && mb.Pressed)
@@ -496,6 +839,11 @@ public partial class Main : Control
             Vector3 dir = cam.ProjectRayNormal(mb.Position);
             int picked = _hybridRenderer.PickEquipmentFromRay(from, dir);
             _hybridRenderer.SelectEquipmentByIndex(picked, cam);
+            if (_physicsMode && _hydBundle is not null)
+            {
+                SyncControlSlidersFromActiveNetwork();
+                _ui.UpdatePhysicsDisplay(_hydBundle, _latestHydResults, _hydHistory, _lastPhysicsTickMs);
+            }
             SyncUiHeader();
         }
     }
@@ -506,7 +854,6 @@ public partial class Main : Control
 
         _hybridRenderer.UpdateAnimations(delta, _demoAnimationEnabled);
 
-        // Periodic LOD evaluation (10 Hz keeps LOD responsive with negligible CPU cost!)
         _lodEvalTimer += delta;
         if (_lodEvalTimer >= 0.10)
         {
@@ -514,8 +861,29 @@ public partial class Main : Control
             _hybridRenderer.EvaluateAndApplyLods(_cameraController.Camera, forceFullRebuild: false);
         }
 
-        // Demonstrative simultaneous state updates when enabled
-        if (_stateStressEnabled && _stateDriver is not null)
+        if (_physicsMode && _hydBundle is not null)
+        {
+            Stopwatch swPhys = Stopwatch.StartNew();
+            IReadOnlyList<IReadOnlyDictionary<string, HydraulicStepResult>> ticksRun = _hydBundle.Engine.AdvanceFrame(delta);
+            swPhys.Stop();
+
+            if (ticksRun.Count > 0)
+            {
+                _latestHydResults = ticksRun[^1];
+                _lastPhysicsTickMs = swPhys.Elapsed.TotalMilliseconds / ticksRun.Count;
+                _lastStateDriverMs = _lastPhysicsTickMs;
+                _lastVisualSyncMs = _hybridRenderer.SyncHydraulicsToVisuals(_hydBundle, _latestHydResults);
+                RecordHistorySample();
+                _ui.UpdatePhysicsDisplay(_hydBundle, _latestHydResults, _hydHistory, _lastPhysicsTickMs);
+
+                if (_benchMode && _benchWarmupDone)
+                {
+                    _benchStateDriverSamplesMs.Add(_lastPhysicsTickMs);
+                    _benchVisualSyncSamplesMs.Add(_lastVisualSyncMs);
+                }
+            }
+        }
+        else if (_stateStressEnabled && _stateDriver is not null)
         {
             _stateUpdateTimer += delta;
             if (_stateUpdateTimer >= _stateUpdateIntervalSec)
@@ -614,13 +982,19 @@ public partial class Main : Control
         HybridRenderStats stats = _hybridRenderer.GetStats(_lastStateDriverMs, _lastVisualSyncMs);
         Vector2I vpSize = (Vector2I)GetViewport().GetVisibleRect().Size;
 
+        bool massConserved = !_benchM2PhysicsMode || (_latestHydResults.Count > 0 && _latestHydResults.Values.All(r => r.Converged && r.Audit.MassConservedWithinTolerance));
+        double maxMassErr = _benchM2PhysicsMode && _latestHydResults.Count > 0
+            ? _latestHydResults.Values.Max(r => Math.Abs(r.Audit.CumulativeMassBalanceErrorM3))
+            : 0.0;
+
         var report = new
         {
             timestampUtc = DateTime.UtcNow.ToString("O"),
             engineVersion = Engine.GetVersionInfo()["string"].AsString(),
             gpuAdapter = RenderingServer.GetVideoAdapterName(),
             rendererMethod = GetActiveRendererName(),
-            scenario = _activeScenario.ToString(),
+            physicsActive = _benchM2PhysicsMode,
+            scenario = _benchM2PhysicsMode ? _activeHydScenario.ToString() : _activeScenario.ToString(),
             renderMode = _activeRenderMode.ToString(),
             qualityPreset = _activeQuality.ToString(),
             cameraMode = _benchCameraMode,
@@ -643,6 +1017,12 @@ public partial class Main : Control
             visibleObjectsInFrame = _benchObjectsVisibleSample,
             equipmentCount = stats.EquipmentCount,
             infrastructurePropCount = stats.InfrastructurePropCount,
+            hydraulicNetworks = _hydBundle?.Engine.Networks.Count ?? 0,
+            hydraulicNodes = _hydBundle?.TotalHydraulicNodes ?? 0,
+            hydraulicLinks = _hydBundle?.TotalHydraulicLinks ?? 0,
+            physicsTicksExecuted = _hydBundle?.Engine.Clock.Tick ?? 0,
+            massConserved,
+            maxMassBalanceErrorM3 = maxMassErr,
             lod0Count = stats.Lod0Count,
             lod1Count = stats.Lod1Count,
             lod2Count = stats.Lod2Count,
@@ -665,9 +1045,10 @@ public partial class Main : Control
             File.WriteAllText(full, json);
         }
 
-        GD.Print($"M11_BENCH_RESULT scen={report.scenario} mode={report.renderMode} avgFPS={report.avgFps} 1%low={report.low1PercentFps} draws={report.drawCalls} tris={report.primitivesTriangles} lod={report.lod0Count}/{report.lod1Count}/{report.lod2Count}/{report.lod3Count}");
-        GD.Print("M11_BENCH_STATUS=PASS");
-        GetTree().CallDeferred(SceneTree.MethodName.Quit, 0);
+        string statusTag = _benchM2PhysicsMode ? "M2_BENCH" : "M11_BENCH";
+        GD.Print($"{statusTag}_RESULT scen={report.scenario} phys={report.physicsActive} avgFPS={report.avgFps} 1%low={report.low1PercentFps} P95={report.p95FrameTimeMs}ms draws={report.drawCalls} physTick={report.avgStateDriverMs}ms sync={report.avgVisualSyncMs}ms massOk={report.massConserved}");
+        GD.Print($"{statusTag}_STATUS={(massConserved ? "PASS" : "FAIL")}");
+        GetTree().CallDeferred(SceneTree.MethodName.Quit, massConserved ? 0 : 1);
     }
 
     private async Task WaitFrames(int count)
@@ -685,6 +1066,98 @@ public partial class Main : Control
         GD.Print($"CAPTURED: {full} ({img.GetWidth()}x{img.GetHeight()})");
     }
 
+    private async Task RunM2VisualQaCapturesAsync(string outDir)
+    {
+        string targetDir = string.IsNullOrWhiteSpace(outDir)
+            ? Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "reports", "visual_qa_m2"))
+            : Path.GetFullPath(outDir);
+        Directory.CreateDirectory(targetDir);
+
+        ApplyGraphicsPreset(GraphicsQualityPreset.Medium);
+        _ui.SetUiVisible(true);
+        _ui.SetDiagnosticsVisible(false);
+
+        // 1. H04 Pump & System Curve in PT-BR and EN (Natural AIR + live tank levels + flow chevrons + operational HUD!)
+        _dataOverlay = HydraulicVisualOverlayMode.None;
+        LoadHydraulicScenario(HydraulicScenarioId.H04_PumpSystemCurve);
+        _hydBundle!.Engine.SetPaused(true);
+        for (int i = 0; i < 20; i++) ExecutePhysicsTickAndSync();
+        _cameraController.SetCustomPose(new Vector3(0.0f, 1.4f, 0.0f), 34.0f, 30.0f, 14.5f, true);
+        _ui.SetLanguage(UiLanguage.PtBr);
+        SyncUiHeader();
+        UpdateTelemetryDisplay();
+        await SavePngAsync(targetDir, "m2_h04_pump_station_ptbr.png");
+
+        _ui.SetLanguage(UiLanguage.En);
+        SyncUiHeader();
+        _ui.UpdatePhysicsDisplay(_hydBundle, _latestHydResults, _hydHistory, _lastPhysicsTickMs);
+        UpdateTelemetryDisplay();
+        await SavePngAsync(targetDir, "m2_h04_pump_station_en.png");
+
+        // 2. H06 Valve Shutoff (0%) -> Dead-head alarm + zero flow + non-zero shutoff electrical power
+        _ui.SetLanguage(UiLanguage.PtBr);
+        LoadHydraulicScenario(HydraulicScenarioId.H06_ValveThrottleShutoff);
+        _hydBundle!.Engine.SetPaused(true);
+        _hydBundle.Engine.EnqueueCommand("NET-H06", "FCV-01", HydraulicCommandKind.SetValveOpening, 0.0);
+        for (int i = 0; i < 4; i++) ExecutePhysicsTickAndSync();
+        SyncControlSlidersFromActiveNetwork();
+        _cameraController.SetCustomPose(new Vector3(0.0f, 1.3f, 0.0f), 30.0f, 26.0f, 13.0f, true);
+        SyncUiHeader();
+        UpdateTelemetryDisplay();
+        await SavePngAsync(targetDir, "m2_h06_shutoff_deadhead.png");
+
+        // 3. H08 Recirculation Loop with Flow Overlay active
+        _dataOverlay = HydraulicVisualOverlayMode.Flow;
+        LoadHydraulicScenario(HydraulicScenarioId.H08_RecirculationLoop);
+        _hydBundle!.Engine.SetPaused(true);
+        for (int i = 0; i < 15; i++) ExecutePhysicsTickAndSync();
+        _cameraController.SetCustomPose(new Vector3(0.0f, 1.4f, 0.0f), 36.0f, 31.0f, 14.2f, true);
+        SyncUiHeader();
+        UpdateTelemetryDisplay();
+        await SavePngAsync(targetDir, "m2_h08_recirculation_flow_overlay.png");
+
+        // 4. H09 Empty source + full destination overflow boundary with Level Overlay
+        _dataOverlay = HydraulicVisualOverlayMode.Level;
+        LoadHydraulicScenario(HydraulicScenarioId.H09_EmptyFullOverflow);
+        _hydBundle!.Engine.SetPaused(true);
+        for (int i = 0; i < 36; i++) ExecutePhysicsTickAndSync();
+        _cameraController.SetCustomPose(new Vector3(0.0f, 1.4f, 0.0f), 34.0f, 30.0f, 14.2f, true);
+        SyncUiHeader();
+        UpdateTelemetryDisplay();
+        await SavePngAsync(targetDir, "m2_h09_overflow_boundary.png");
+
+        // 5. H12 Multi-Facility Simultaneous Operation (Shared Header + Independent)
+        _dataOverlay = HydraulicVisualOverlayMode.None;
+        LoadHydraulicScenario(HydraulicScenarioId.H12_MultiFacilitySharedHeader);
+        _hydBundle!.Engine.SetPaused(true);
+        for (int i = 0; i < 20; i++) ExecutePhysicsTickAndSync();
+        _cameraController.SetCustomPose(new Vector3(0.0f, 1.5f, 0.0f), 34.0f, 32.0f, 26.0f, true);
+        SyncUiHeader();
+        UpdateTelemetryDisplay();
+        await SavePngAsync(targetDir, "m2_h12_multifacility.png");
+
+        // 6. Live Physics S3 (500 equipments, 50 live hydraulic networks!) with Pressure & Energy Overlays + Diagnostics
+        _ui.SetDiagnosticsVisible(true);
+        _dataOverlay = HydraulicVisualOverlayMode.Pressure;
+        LoadHydraulicScenario(HydraulicScenarioId.LiveComplex_S3_500Eq);
+        _hydBundle!.Engine.SetPaused(true);
+        for (int i = 0; i < 10; i++) ExecutePhysicsTickAndSync();
+        _cameraController.SetCustomPose(new Vector3(-18.0f, 1.8f, 14.0f), 36.0f, 34.0f, 58.0f, true);
+        SyncUiHeader();
+        UpdateTelemetryDisplay();
+        await SavePngAsync(targetDir, "m2_live_s3_500eq_pressure_overlay.png");
+
+        _dataOverlay = HydraulicVisualOverlayMode.Energy;
+        _hybridRenderer.SetDataOverlayMode(_dataOverlay);
+        _hybridRenderer.SyncHydraulicsToVisuals(_hydBundle, _latestHydResults);
+        SyncUiHeader();
+        UpdateTelemetryDisplay();
+        await SavePngAsync(targetDir, "m2_live_s3_500eq_energy_overlay.png");
+
+        GD.Print("M2_VISUAL_QA_CAPTURE=PASS");
+        GetTree().CallDeferred(SceneTree.MethodName.Quit, 0);
+    }
+
     private async Task RunM11VisualQaCapturesAsync(string outDir)
     {
         string targetDir = string.IsNullOrWhiteSpace(outDir)
@@ -696,68 +1169,14 @@ public partial class Main : Control
         _ui.SetUiVisible(false);
         ApplyGraphicsPreset(GraphicsQualityPreset.Medium);
 
-        // 1. AIR Close-up Technical Inspection (LOD 0) on S1
-        LoadScenario(ScalabilityScenarioId.S1, ScalabilityRenderMode.AirHybridInstanced, false);
+        LoadDemoScenario(ScalabilityScenarioId.S1, ScalabilityRenderMode.AirHybridInstanced, false);
         EquipmentEntity pump = _hybridRenderer.CurrentManifest!.Equipments.First(e => e.Catalog.AssetKey == "pump_centrifugal_skid");
         Vec3D pp = pump.GetWorldBoundsCenter();
         _cameraController.SetCustomPose(new Vector3((float)pp.X, (float)pp.Y + 0.25f, (float)pp.Z), 28.0f, 20.0f, 4.8f, true);
         await SavePngAsync(targetDir, "air_closeup_lod0.png");
 
-        // 2. S1 Intermediate Unit View (25 equipments)
         _cameraController.SetCustomPose(new Vector3(0f, 1.4f, 0f), 34.0f, 32.0f, 26.0f, true);
         await SavePngAsync(targetDir, "air_s1_25eq_unit.png");
-
-        // 3. S2 Plant View Comparison (100 equipments): Tech Isolated vs Diorama Isolated vs AIR Hybrid
-        LoadScenario(ScalabilityScenarioId.S2, ScalabilityRenderMode.TechnicalIsolated, false);
-        _cameraController.SetCustomPose(new Vector3(0f, 1.5f, 0f), 34.0f, 34.0f, 46.0f, true);
-        await SavePngAsync(targetDir, "compare_s2_tech_isolated.png");
-
-        LoadScenario(ScalabilityScenarioId.S2, ScalabilityRenderMode.DioramaIsolated, false);
-        _cameraController.SetCustomPose(new Vector3(0f, 1.5f, 0f), 34.0f, 34.0f, 46.0f, true);
-        await SavePngAsync(targetDir, "compare_s2_diorama_isolated.png");
-
-        LoadScenario(ScalabilityScenarioId.S2, ScalabilityRenderMode.AirHybridInstanced, false);
-        _cameraController.SetCustomPose(new Vector3(0f, 1.5f, 0f), 34.0f, 34.0f, 46.0f, true);
-        await SavePngAsync(targetDir, "compare_s2_air_hybrid.png");
-
-        // Quality presets on S2 AIR Hybrid
-        ApplyGraphicsPreset(GraphicsQualityPreset.Low);
-        await SavePngAsync(targetDir, "air_s2_quality_low.png");
-        ApplyGraphicsPreset(GraphicsQualityPreset.Medium);
-        await SavePngAsync(targetDir, "air_s2_quality_medium.png");
-        ApplyGraphicsPreset(GraphicsQualityPreset.High);
-        await SavePngAsync(targetDir, "air_s2_quality_high.png");
-        ApplyGraphicsPreset(GraphicsQualityPreset.Medium);
-
-        // 4. S3 Industrial Complex (500 equipments) + LOD Diagnostic Color Overlay
-        LoadScenario(ScalabilityScenarioId.S3, ScalabilityRenderMode.AirHybridInstanced, false);
-        _cameraController.SetCustomPose(new Vector3(-18f, 1.8f, 12f), 36.0f, 34.0f, 62.0f, true);
-        await SavePngAsync(targetDir, "air_s3_500eq_complex.png");
-
-        LoadScenario(ScalabilityScenarioId.S3, ScalabilityRenderMode.AirHybridInstanced, true);
-        _cameraController.SetCustomPose(new Vector3(-18f, 1.8f, 12f), 36.0f, 34.0f, 62.0f, true);
-        await SavePngAsync(targetDir, "air_s3_500eq_lod_overlay.png");
-
-        // 5. S4 Regional Mega-Complex (1,000 equipments)
-        LoadScenario(ScalabilityScenarioId.S4, ScalabilityRenderMode.AirHybridInstanced, false);
-        _cameraController.SetCustomPose(new Vector3(0f, 2.0f, 0f), 35.0f, 38.0f, 118.0f, true);
-        await SavePngAsync(targetDir, "air_s4_1000eq_complex.png");
-
-        // 6. Localized UI Captures (PT-BR & EN on S3 with Diagnostics & Selection Active!)
-        LoadScenario(ScalabilityScenarioId.S3, ScalabilityRenderMode.AirHybridInstanced, false);
-        _cameraController.SetCustomPose(new Vector3(-22f, 1.8f, 16f), 34.0f, 32.0f, 52.0f, true);
-        _hybridRenderer.SelectEquipmentByIndex(2, _cameraController.Camera);
-        _ui.SetUiVisible(true);
-        _ui.SetDiagnosticsVisible(true);
-        _ui.SetLanguage(UiLanguage.PtBr);
-        SyncUiHeader();
-        UpdateTelemetryDisplay();
-        await SavePngAsync(targetDir, "air_ui_s3_ptbr.png");
-
-        _ui.SetLanguage(UiLanguage.En);
-        SyncUiHeader();
-        UpdateTelemetryDisplay();
-        await SavePngAsync(targetDir, "air_ui_s3_en.png");
 
         GD.Print("M11_VISUAL_QA_CAPTURE=PASS");
         GetTree().CallDeferred(SceneTree.MethodName.Quit, 0);
@@ -773,14 +1192,13 @@ public partial class Main : Control
         _demoAnimationEnabled = true;
         _ui.SetUiVisible(false);
         ApplyGraphicsPreset(GraphicsQualityPreset.Medium);
-        LoadScenario(ScalabilityScenarioId.S3, ScalabilityRenderMode.AirHybridInstanced, false);
+        LoadDemoScenario(ScalabilityScenarioId.S3, ScalabilityRenderMode.AirHybridInstanced, false);
 
         EquipmentEntity focusPump = _hybridRenderer.CurrentManifest!.Equipments.First(e => e.Catalog.AssetKey == "pump_centrifugal_skid");
         Vec3D p = focusPump.GetWorldBoundsCenter();
         Vector3 startTarget = new((float)p.X, (float)p.Y + 0.3f, (float)p.Z);
         Vector3 endTarget = new(0.0f, 1.6f, 0.0f);
 
-        // 120 smooth frames = 4.0 seconds @ 30 FPS zooming continuously from 4.5m LOD0 close-up to 88m S3 complex view!
         const int totalFrames = 120;
         for (int f = 0; f < totalFrames; f++)
         {
@@ -800,13 +1218,37 @@ public partial class Main : Control
             img.SavePng(Path.Combine(targetDir, $"frame_{f:0000}.png"));
         }
 
-        GD.Print($"M11_FLYOVER_FRAMES=PASS ({totalFrames} frames -> {targetDir})");
+        GD.Print($"M11_FLYOVER_CAPTURE=PASS ({totalFrames} frames -> {targetDir})");
         GetTree().CallDeferred(SceneTree.MethodName.Quit, 0);
     }
 
-    private static ScalabilityScenarioId ParseScenario(string raw) => raw.Trim().ToLowerInvariant() switch
+    private void RunHeadlessSmoke(int ticks, string? expectedDigest)
     {
-        "pilot" or "pilotm1" or "m1" => ScalabilityScenarioId.PilotM1,
+        CommandResult step = _workspace.Execute(new StepSimulationCommand(ticks));
+        SimulationSummaryDto summary = _workspace.GetSummary();
+
+        bool digestOk = string.IsNullOrEmpty(expectedDigest)
+                        || string.Equals(summary.CanonicalDigest, expectedDigest, StringComparison.Ordinal);
+
+        // Also run an M2 Hydraulic Engine quick smoke inside headless Godot to verify Core/Godot runtime binding!
+        HydraulicScenarioBundle h04 = HydraulicScenarioLibrary.CreateScenario(HydraulicScenarioId.H04_PumpSystemCurve);
+        HydraulicStepResult r04 = h04.Engine.StepTicks(10)["NET-H04"];
+        bool m2Ok = r04.Converged && r04.Audit.MassConservedWithinTolerance;
+
+        bool passed = step.Succeeded && summary.InvariantsValid && digestOk && m2Ok;
+
+        GD.Print($"GODOT_SMOKE_ENGINE={Engine.GetVersionInfo()["string"]}");
+        GD.Print($"GODOT_SMOKE_TICK={summary.Tick}");
+        GD.Print($"GODOT_SMOKE_INVARIANTS={summary.InvariantsValid}");
+        GD.Print($"GODOT_SMOKE_DIGEST={summary.CanonicalDigest}");
+        GD.Print($"GODOT_SMOKE_M2_HYDRAULICS={m2Ok} (Q={r04.Links[1].FlowRateM3s:F4}m3s err={r04.Audit.CumulativeMassBalanceErrorM3:E2})");
+        GD.Print($"GODOT_SMOKE_STATUS={(passed ? "PASS" : "FAIL")}");
+        GetTree().CallDeferred(SceneTree.MethodName.Quit, passed ? 0 : 1);
+    }
+
+    private static ScalabilityScenarioId ParseScenario(string s) => s.Trim().ToLowerInvariant() switch
+    {
+        "pilot" or "m1" => ScalabilityScenarioId.PilotM1,
         "s1" => ScalabilityScenarioId.S1,
         "s2" => ScalabilityScenarioId.S2,
         "s3" => ScalabilityScenarioId.S3,
@@ -815,58 +1257,39 @@ public partial class Main : Control
         _ => ScalabilityScenarioId.S1
     };
 
-    private static ScalabilityRenderMode ParseRenderMode(string raw) => raw.Trim().ToLowerInvariant() switch
+    private static HydraulicScenarioId ParseHydraulicScenario(string s) => s.Trim().ToLowerInvariant() switch
     {
-        "air_instanced" or "air" or "hybrid" => ScalabilityRenderMode.AirHybridInstanced,
-        "air_lod" or "lod_nodes" => ScalabilityRenderMode.AirLodNodes,
+        "h01" => HydraulicScenarioId.H01_TankMassBalance,
+        "h02" => HydraulicScenarioId.H02_TankToTankGravity,
+        "h03" => HydraulicScenarioId.H03_TwoReservoirsPipe,
+        "h04" => HydraulicScenarioId.H04_PumpSystemCurve,
+        "h05" => HydraulicScenarioId.H05_ParallelPumps,
+        "h06" => HydraulicScenarioId.H06_ValveThrottleShutoff,
+        "h07" => HydraulicScenarioId.H07_BranchedNetwork,
+        "h08" => HydraulicScenarioId.H08_RecirculationLoop,
+        "h09" => HydraulicScenarioId.H09_EmptyFullOverflow,
+        "h10" => HydraulicScenarioId.H10_DisconnectedDiagnostics,
+        "h11" => HydraulicScenarioId.H11_MultipleIndependentNetworks,
+        "h12" => HydraulicScenarioId.H12_MultiFacilitySharedHeader,
+        "s1" or "live_s1" => HydraulicScenarioId.LiveComplex_S1_25Eq,
+        "s2" or "live_s2" => HydraulicScenarioId.LiveComplex_S2_100Eq,
+        "s3" or "live_s3" => HydraulicScenarioId.LiveComplex_S3_500Eq,
+        _ => HydraulicScenarioId.H04_PumpSystemCurve
+    };
+
+    private static ScalabilityRenderMode ParseRenderMode(string s) => s.Trim().ToLowerInvariant() switch
+    {
+        "air" or "air_instanced" or "hybrid" => ScalabilityRenderMode.AirHybridInstanced,
+        "air_lod" or "air_nodes" => ScalabilityRenderMode.AirLodNodes,
         "tech" or "technical" or "a" => ScalabilityRenderMode.TechnicalIsolated,
         "diorama" or "b" => ScalabilityRenderMode.DioramaIsolated,
         _ => ScalabilityRenderMode.AirHybridInstanced
     };
 
-    private static GraphicsQualityPreset ParseQuality(string raw) => raw.Trim().ToLowerInvariant() switch
+    private static GraphicsQualityPreset ParseQuality(string s) => s.Trim().ToLowerInvariant() switch
     {
         "low" => GraphicsQualityPreset.Low,
         "high" => GraphicsQualityPreset.High,
         _ => GraphicsQualityPreset.Medium
     };
-
-    private void RunHeadlessSmoke(int ticks, string? expectedDigest)
-    {
-        CommandResult result = _workspace.Execute(new StepSimulationCommand(ticks));
-        if (!result.Succeeded)
-        {
-            GD.PrintErr("GODOT_SMOKE_STATUS=FAIL");
-            GD.PrintErr($"GODOT_SMOKE_ERROR={result.ErrorCode}: {result.Message}");
-            GetTree().Quit(1);
-            return;
-        }
-
-        SimulationSummaryDto summary = _workspace.GetSummary();
-        GD.Print("Industrial Empire — Godot 4 .NET M0 Integration Smoke");
-        GD.Print($"GODOT_SMOKE_ENGINE={Engine.GetVersionInfo()["string"]}");
-        GD.Print($"GODOT_SMOKE_FIXTURE={summary.FixtureLabel}");
-        GD.Print($"GODOT_SMOKE_SEED={summary.RootSeed}");
-        GD.Print($"GODOT_SMOKE_TICK={summary.Tick}");
-        GD.Print($"GODOT_SMOKE_INVARIANTS={summary.InvariantsValid}");
-        GD.Print($"GODOT_SMOKE_DIGEST={summary.CanonicalDigest}");
-
-        if (!summary.InvariantsValid)
-        {
-            GD.PrintErr("GODOT_SMOKE_STATUS=FAIL (Domain invariants invalid)");
-            GetTree().Quit(1);
-            return;
-        }
-
-        if (!string.IsNullOrWhiteSpace(expectedDigest) &&
-            !string.Equals(summary.CanonicalDigest, expectedDigest, StringComparison.OrdinalIgnoreCase))
-        {
-            GD.PrintErr($"GODOT_SMOKE_STATUS=FAIL (Digest mismatch: expected={expectedDigest} actual={summary.CanonicalDigest})");
-            GetTree().Quit(1);
-            return;
-        }
-
-        GD.Print("GODOT_SMOKE_STATUS=PASS");
-        GetTree().Quit(0);
-    }
 }

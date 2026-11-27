@@ -1,32 +1,33 @@
 # Current State — Industrial Empire
 
-- **Active Milestone:** M1.1 Hybrid Art & Scalability (`0.2.1` — **CANDIDATE FOR HUMAN EVALUATION; do NOT start M2 without authorization**)
+- **Active Milestone:** M2 Industrial Simulation Core (`0.3.0` — **CANDIDATE FOR HUMAN REVIEW; do NOT start M3 without authorization**)
 - **Last Verified Date:** 2026-11-27
-- **M0 Foundation Checkpoint:** `a106eca` (code/tests `d51d17c`)
-- **M1 Pilot Checkpoint & Tag (Preserved):** `9ecdffc` / tag `v0.2.0-m1-candidate` + clean backup `backups/IndustrialEmpire_M1_0.2.0_backup.zip` (`ac6bb13fd752e1740748e292370bb3184ad9a61e47b6895b7d9f103435dbc12a`)
-- **M1.1 Hybrid Scalability Checkpoint & Tag:** `7abb46b` (`7abb46bb168c57e23761c9f7257d674aa69e4668`) / tag `v0.2.1-m1.1-candidate` + clean backup `backups/IndustrialEmpire_M1_1_0.2.1_backup.zip` (`87.58 MB`, SHA-256 `a1e803c46bcde5a1b70f6526a17257a2c86820fd486b11c5b6470ea2447fb407`)
-- **Primary Agent / Effective Model:** Google Antigravity — Gemini 4 Neon (High)
+- **M0 Foundation Checkpoint (Preserved):** `a106eca` (code/tests `d51d17c`)
+- **M1 Pilot Checkpoint & Tag (Preserved):** `9ecdffc` / tag `v0.2.0-m1-candidate` + backup `backups/IndustrialEmpire_M1_0.2.0_backup.zip` (`ac6bb13fd752e1740748e292370bb3184ad9a61e47b6895b7d9f103435dbc12a`)
+- **M1.1 Hybrid AIR Checkpoint & Tag (APPROVED — `DEC-015`):** `cf442f6` (`7abb46b`) / tag `v0.2.1-m1.1-candidate` + backup `backups/IndustrialEmpire_M1_1_0.2.1_backup.zip` (`a1e803c46bcde5a1b70f6526a17257a2c86820fd486b11c5b6470ea2447fb407`) + formal record `docs/decisions/M1_1_HUMAN_APPROVAL.md` (`m1_human_pilot_approved = true`)
+- **M2 Industrial Simulation Core Checkpoint & Tag:** `PENDING_COMMIT` / tag `v0.3.0-m2-candidate`
+- **Primary Agent / Effective Model:** Google Antigravity — Gemini 4 Neon (Extra)
 
-## Objective (M1.1)
-Consolidate the founder-approved conceptual hybrid artistic direction **Adaptive Industrial Realism (AIR)** (`DEC-014`, `ADR-004`) into a single adaptive visual identity with LOD 0–3, strict separation between pure-`.NET` equipment domain entities and Godot visual representation, sector-batched `MultiMeshInstance3D` rendering, deterministic scalability scenarios (`S1=25` through `S5=2,500` identifiable equipments), simultaneous demonstrative state updates, continuous scale-navigation Visual QA, and real progressive benchmarks on reference hardware (`i5-1135G7 / Intel Iris Xe / 8 GB RAM`).
+## Objective (M2)
+Deliver the first functional, mathematically coherent, deterministic, pure `.NET 8` hydraulic simulation engine (ISC `0.3.0`) for pressurized industrial water networks—featuring sparse RCM `LDL^T` Todini-Pilati GGA, Darcy-Weisbach/Churchill friction, centrifugal pump curves with affinity laws & dead-head electrical power, topological valve & check-valve closure, Wagner Pressure-Driven Analysis (PDA), conservative event-driven tank integration, multi-network simultaneous execution, evolved experimental JSON persistence (`0.2.0-m2-experimental` with M0 compatibility), expanded `SimulationLab`, and real-time integration into the approved AIR 3D presentation and localized PT-BR/EN operational HUD.
 
-## Gate Summary (Technical Execution vs Human Evaluation Separated)
-- **PASS (Technical):** M0 & M1 Regression (`verify-m0.ps1`, `verify-m1.ps1`), M1.1 Verification (`verify-m1.1.ps1`, `23/23` xUnit tests), Architecture (pure `.NET 8` `EquipmentEntity` & `AdaptiveLodEvaluator` isolated from Godot), Asset Continuity & Proxies (`36` M1 GLBs + `18` `.blend` untouched, `36` new LOD2/LOD3 proxies, `83` assets validated in `ASSET_REGISTRY.json`), Unified AIR Materials & Hybrid MultiMesh Renderer, Real Visual QA (`13` PNGs + `120`-frame `air_scale_navigation.mp4` verified Pass 1 -> Pass 2), Progressive Benchmarks (`28` real runs including `3×60s` on `S1`/`S2`/`S3`, `S4=1,000 eq`, `S5=2,500 eq`, separated static/sweep/selection/state-update conditions), Operational Security, Documentation, Local Git + Restorable Backup.
-- **PENDING HUMAN APPROVAL:** Final human evaluation of the concrete M1.1 AIR implementation & scalability trade-offs before large-scale art production or M2 authorization (`m1_human_pilot_approved = false`).
+## Gate Summary (Technical Execution vs Human Review Separated)
+- **PASS (Technical):** Formal M1.1 human approval recorded (`DEC-015`, `m1_human_pilot_approved = true`, `83` approved assets), Full M0/M1/M1.1/M2 Regression (`verify-m2.ps1` -> `M2_VERIFY_ALL=PASS`, **`56/56` xUnit tests**), Pure `.NET 8` Core Isolation, Independent Python Colebrook-White Cross-Check (`< 0.8%`), All 12 Validation Scenarios (`H01`–`H12`, mass error `0` to `3.3e-14 m³`), Persistence Continuity & Legacy M0 Read, Progressive Headless Benchmarks (`25–2,500 eq` Independent & Single-Coupled Looped Plant), Integrated Godot+ISC Benchmarks (zero FPS drop up to `500` live equipments), Real M2 Visual QA Captures (`8` PNGs), Operational Security, Documentation, Local Git + Clean Restorable Backup.
 - **BLOCKED (deferred per user authorization):** Windows standalone `.exe` export (`4.7.2.stable.mono` export templates deferred).
+- **PENDING HUMAN APPROVAL:** Founder review and interactive evaluation of M2 (`0.3.0`) before authorizing **M3 Engineering Workspace (`0.4.0`)**.
 
-## Key Measured Results & Decisions (M1.1)
-- **Scale Achieved on Intel Iris Xe (`forward_plus`):**
-  - `S1 (25 eq, 900p Med, 3×60s)`: **`30.7 FPS`** (`P95 35.6 ms`, `85` draws, `62 MB` RAM, `201 MB` VRAM).
-  - `S2 (100 eq, 720p Med / 900p Med 3×60s)`: **`34.1 FPS`** (720p) / **`26.4 FPS`** (900p, `168` draws, `201 MB` VRAM).
-  - `S3 (500 eq, 720p Med 3×60s / 900p Low)`: **`31.0 FPS`** (`P95 34.7 ms`, `200` draws, `83 MB` RAM, `187 MB` VRAM) / **`30.0 FPS`** (900p Low).
-  - `S4 (1,000 eq, 720p Med / 900p Low, 25% live state updates)`: **`29.5 FPS`** (`med 30.0`, `P95 36.4 ms`, `354` draws, `0.75 ms` sync) / **`28.9 FPS`** (900p Low).
-  - `S5 (2,500 eq, 720p Low, 25% live state updates)`: **`27.5 FPS`** (`med 28.0`, `P95 40.9 ms`, `511` draws, `1.57 ms` sync, `180 MB` VRAM).
-- **Simultaneous State Updates (`S3`, 500 eq):** `100%` of equipments updating every tick = `0.267 ms` driver + `0.800 ms` `MultiMesh.SetInstanceColor` sync with **0 FPS drop** (`31.5 FPS`).
-- **Renderer Scaling Proof (`ADR-004` / `OL-009`):** Vulkan `forward_plus` beats OpenGL `gl_compatibility` across `S3–S5` (`29.5 FPS` / `P95 36.4 ms` vs `20.5 FPS` / `P95 122.9 ms` at `S4`).
-- **Honest iGPU Limits:** `1080p Medium` (`17.8 FPS` on `S3`) and `900p High` (`11.9 FPS` with SSAO + MSAA 2×) are discrete-GPU tiers.
-- **Visual LOD vs Simulation Layers:** Visual LOD (`0–3`) controls rendering only and remains strictly distinct from future M2+ simulation fidelity layers (`L0–L3`).
+## Key Measured Results (M2 `0.3.0`)
+- **Headless Hydraulic Core (Release, `dt = 0.5 s`, i5-1135G7):**
+  - `COUPLED_0500eq` (`1` coupled network: `301` nodes / `313` links): **`2.48 ms/tick`** (`202.0×` realtime, `massErr = 4.5e-13 m³`).
+  - `COUPLED_1000eq` (`1` coupled network: `601` nodes / `625` links): **`5.97 ms/tick`** (`83.8×` realtime, `massErr = 1.1e-12 m³`).
+  - `COUPLED_2500eq` (`1` coupled network: `1,501` nodes / `1,563` links): **`15.83 ms/tick`** (`31.6×` realtime, `massErr = 3.4e-12 m³`).
+  - `IND_2500eq` (`250` independent networks: `1,750` nodes / `1,500` links): **`12.26 ms/tick`** (`40.8×` realtime, `massErr = 2.5e-14 m³`).
+- **Integrated Godot AIR + Live ISC (`forward_plus`, Intel Iris Xe):**
+  - `H04 (10 eq, 900p Med)`: **`32.61 FPS`** (`physTick 0.70 ms`, `sync 0.43 ms`).
+  - `Live S1 (25 eq, 3 nets, 900p Med)`: **`31.74 FPS`** vs `30.7 FPS` M1.1 (`physTick 0.67 ms`).
+  - `Live S2 (100 eq, 10 nets, 720p Med)`: **`36.45 FPS`** vs `34.1 FPS` M1.1 (`physTick 1.05 ms`).
+  - `Live S3 (500 eq, 50 nets = 350 nodes / 300 links, 720p Med)`: **`32.86 FPS`** vs `31.0 FPS` M1.1 (`physTick 4.84 ms`, `sync 3.88 ms`, `massConserved = True`).
 
 ## Immediate Next Steps (Pending User Decision)
-1. User reviews `reports/M1_1_HYBRID_SCALABILITY_REPORT.md`, inspects `reports/visual_qa_m1_1/` (PNGs + `air_scale_navigation.mp4`), and tests the interactive Godot scene across `M1`–`S5`.
-2. User decides whether to approve the concrete AIR implementation (`m1_human_pilot_approved`), request targeted visual/LOD refinements, or authorize **M2 Industrial Simulation Core (`0.3.0`)**.
+1. User tests M2 interactively in Godot (`H01`–`H12`, `Live S1–S3`, controls, overlays, Save/Load) and reviews `reports/M2_INDUSTRIAL_SIMULATION_REPORT.md`.
+2. Only after explicit authorization: begin **M3 Engineering Workspace (`0.4.0`)**.

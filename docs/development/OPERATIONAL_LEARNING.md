@@ -100,3 +100,25 @@ Evidence-based engineering lessons derived strictly from real failures, proven r
 - **Fix Applied:** Confirmed Vulkan `forward_plus` as primary PC renderer at all scales in `ADR-004` (`29.5 FPS` / `P95 36.4 ms` on `S4 1,000 eq` vs `20.5 FPS` / `P95 122.9 ms` on `gl_compatibility`), documenting `gl_compatibility` strictly as a low-VRAM legacy fallback.
 - **Prevention Mechanism:** Progressive multi-scale renderer comparisons in `tools/automation/run-m1.1-benchmarks.ps1` and `reports/benchmarks_m1_1/M1_1_BENCHMARK_SUMMARY.md`.
 - **Reusable Rule:** Never extrapolate renderer selection from a single small pilot scene; always re-benchmark renderers under realistic multi-sector instanced complexity (`500+` equipments) and evaluate `1% Low` and `P95` frame times alongside average FPS.
+
+---
+
+## OL-010 — Deterministic iterative solvers require persisting `RootSeed` and warm-start vectors for bit-identical post-load continuation
+- **Date:** 2026-11-27
+- **Milestone:** M2 Industrial Simulation Core (`0.3.0`)
+- **Symptom:** Integration test `Persistence_M2SaveLoadMatchesContinuousRunBitForBitAndLoadsLegacyM0Snapshots` failed on first run: canonical SHA-256 digests diverged between an uninterrupted 50-tick run and a run saved at tick 20, reloaded into a fresh engine, and stepped 30 more ticks.
+- **Verified Root Cause:** Two state items were omitted during restore: (1) `HydraulicSimulationEngine.RootSeed` was init-only (`{ get; }`), keeping the placeholder seed of the target instance instead of the saved snapshot's seed; (2) resetting `WarmStartFlows` / `WarmStartHeads` to `null` altered Newton's starting iterate at tick 21, causing ~1e-15 ULP differences in the 15th significant digit.
+- **Fix Applied:** Made `RootSeed` mutable internally on restore and added `WarmStartFlows` and `WarmStartHeads` to `HydraulicNetworkStateSnapshot` in `src/IndustrialEmpire.Core/Hydraulics/HydraulicSimulationEngine.cs`.
+- **Prevention Mechanism:** `M2HydraulicScenariosTests.Persistence_M2SaveLoadMatchesContinuousRunBitForBitAndLoadsLegacyM0Snapshots` and `SimulationLab --m2-scenario ALL --roundtrip-check`.
+- **Reusable Rule:** Whenever a deterministic simulation uses iterative solvers (Newton/GGA/nonlinear solvers), include the solver's warm-start vectors alongside seeds, clocks, and pending command queues in versioned snapshots so save/load continuation is bit-identical.
+
+---
+
+## OL-011 — Pump curve slope jump at $Q=0$ and Wagner PDA outer zero-slope regions cause Newton 2-cycle oscillations
+- **Date:** 2026-11-27
+- **Milestone:** M2 Industrial Simulation Core (`0.3.0`)
+- **Symptom:** `H06_ValveThrottleIsMonotoneAndFullShutoffHandlesDeadHeadAndPowerLossCleanly` failed to converge during steep valve throttling (`opening = 0.15`) and dead-head closure (`opening = 0.0`).
+- **Verified Root Cause:** Two classic nonlinear-network traps occurred simultaneously: (1) a 50,000× derivative discontinuity on the pump curve across $Q = 0$ (`1e-3` on $0^+$ vs `50.0` on $0^-$) caused dead-head oscillation; (2) in Wagner PDA ($q = q_{\text{req}} ((P - P_{\min})/(P_{\text{req}} - P_{\min}))^\beta$), both exterior regions ($P \le P_{\min}$ and $P \ge P_{\text{req}}$) have $\frac{\partial q}{\partial H} = 0$, so a full Newton step from high pressure jumped completely past the active transition band $[H_{\min}, H_{\text{req}}]$ into $P < P_{\min}$, then jumped straight back above $P_{\text{req}}$ in a 2-cycle loop.
+- **Fix Applied:** Enforced $C^1$ slope continuity across $Q = 0$ on centrifugal pumps (`deriv >= 1.0` matching the negative-flow continuation slope in `HydraulicModel.cs` and `GlobalGradientHydraulicSolver.cs`) and added a **PDA band-crossing safeguard** that clips any step attempting to leap completely across $[H_{\min}, H_{\text{req}}]$ so the consumer lands at the band midpoint where $\frac{\partial q}{\partial H} > 0$ activates quadratic convergence.
+- **Prevention Mechanism:** `M2HydraulicScenariosTests.H06_ValveThrottleIsMonotoneAndFullShutoffHandlesDeadHeadAndPowerLossCleanly` and `H07` low-head PDA test.
+- **Reusable Rule:** Every piecewise-defined hydraulic curve (pumps at $Q=0$, Wagner PDA consumers, check valves) must guarantee $C^1$ derivative continuity at zero flow and prevent Newton steps from skipping completely across finite active transition bands.

@@ -1,0 +1,41 @@
+{
+  "tool": "Independent Python 3 Colebrook-White Reference Solver",
+  "constants": {
+    "g": 9.80665,
+    "rho": 998.2,
+    "nu": 1.004e-06
+  },
+  "references": {
+    "H03": {
+      "scenario": "H03",
+      "method": "Colebrook-White exact bisection",
+      "flow_m3s": 0.08978903694008197,
+      "midpoint_head_m": 25.0,
+      "midpoint_gauge_pa": 195779.96060000002
+    },
+    "H04": {
+      "scenario": "H04",
+      "method": "Pump-System curve Colebrook-White intersection at t=0",
+      "flow_m3s": 0.038863160059237456,
+      "pump_head_m": 13.001371972033745,
+      "hydraulic_power_w": 4946.130105610651
+    },
+    "H05": {
+      "scenario": "H05",
+      "method": "Symmetric parallel pump Colebrook-White intersection",
+      "per_pump_flow_m3s": 0.027997739103685734,
+      "total_trunk_flow_m3s": 0.05599547820737147,
+      "pump_head_m": 26.94963081757338
+    },
+    "H07": {
+      "scenario": "H07",
+      "method": "Analytical branched Colebrook-White verification",
+      "trunk_flow_m3s": 0.028,
+      "manifold_head_m": 37.65516417628999,
+      "dem_a_head_m": 36.776214148369384,
+      "dem_b_head_m": 37.03360670943068,
+      "dem_a_gauge_bar": 3.4042429178924607,
+      "dem_b_gauge_bar": 2.156869326724117
+    }
+  }
+}

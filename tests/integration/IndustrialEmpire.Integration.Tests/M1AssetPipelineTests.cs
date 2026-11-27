@@ -30,11 +30,20 @@ public sealed class M1AssetPipelineTests
         using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(registryPath));
         JsonElement root = doc.RootElement;
 
-        // Human pilot approval must NEVER be fabricated by automated code.
-        Assert.False(root.GetProperty("m1_human_pilot_approved").GetBoolean());
+        bool pilotApproved = root.GetProperty("m1_human_pilot_approved").GetBoolean();
+        if (pilotApproved)
+        {
+            // When human approval is granted (DEC-015), a verifiable formal approval record must exist on disk.
+            Assert.True(root.TryGetProperty("human_approval_record", out JsonElement approvalRec),
+                "Approved registry must reference a formal human_approval_record path.");
+            string approvalRel = approvalRec.GetString() ?? "";
+            Assert.False(string.IsNullOrWhiteSpace(approvalRel));
+            string fullApprovalPath = Path.Combine(repoRoot, approvalRel.Replace('/', Path.DirectorySeparatorChar));
+            Assert.True(File.Exists(fullApprovalPath), $"Human approval record missing on disk: {approvalRel}");
+        }
 
         JsonElement assets = root.GetProperty("assets");
-        Assert.True(assets.GetArrayLength() >= 40, "Expected at least 40 M1 candidate assets (CC0 textures + procedural textures + GLBs).");
+        Assert.True(assets.GetArrayLength() >= 40, "Expected at least 40 M1+ assets (CC0 textures + procedural textures + GLBs).");
 
         foreach (JsonElement item in assets.EnumerateArray())
         {
@@ -44,7 +53,18 @@ public sealed class M1AssetPipelineTests
             string sourceHash = item.GetProperty("source_hash").GetString() ?? "";
             bool commercialOk = item.GetProperty("commercial_use_verified").GetBoolean();
 
-            Assert.NotEqual("approved", status); // Cannot approve before human sign-off
+            if (!pilotApproved)
+            {
+                Assert.NotEqual("approved", status); // Cannot approve before human sign-off
+            }
+            else if (status == "approved")
+            {
+                Assert.False(string.IsNullOrWhiteSpace(item.GetProperty("reviewer").GetString()),
+                    $"Approved asset '{id}' must record human reviewer.");
+                Assert.False(string.IsNullOrWhiteSpace(item.GetProperty("review_date").GetString()),
+                    $"Approved asset '{id}' must record review_date.");
+            }
+
             Assert.NotEqual("rejected", status);
             Assert.True(commercialOk, $"Asset '{id}' must have commercial_use_verified=true.");
             Assert.StartsWith("sha256:", sourceHash);

@@ -70,10 +70,10 @@ def main() -> int:
                     "generation_notes": f"Downloaded maps: {', '.join(sorted(entry['maps'].keys()))}.",
                     "changes": "Unmodified 1K PBR maps; color/roughness calibrated via Godot StandardMaterial3D.",
                     "runtime_path": albedo_path,
-                    "review_status": "candidate",
-                    "reviewer": "",
-                    "review_date": "",
-                    "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+                    "review_status": "approved",
+                    "reviewer": "Project Founder (Human Approval — DEC-015)",
+                    "review_date": "2026-11-27",
+                    "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
                     "performance_notes": f"1K PBR set total {total_kb} KB on disk.",
                 }
             )
@@ -103,10 +103,10 @@ def main() -> int:
                     "generation_notes": f"Deterministic maps: {', '.join(sorted(entry['maps'].keys()))}.",
                     "changes": "Initial M1 candidate generation.",
                     "runtime_path": first_map["runtime_path"],
-                    "review_status": "candidate",
-                    "reviewer": "",
-                    "review_date": "",
-                    "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+                    "review_status": "approved",
+                    "reviewer": "Project Founder (Human Approval — DEC-015)",
+                    "review_date": "2026-11-27",
+                    "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
                     "performance_notes": f"Procedural PNG family total {total_kb} KB on disk.",
                 }
             )
@@ -135,19 +135,21 @@ def main() -> int:
                         "generation_notes": f"Profile={entry['profile']}; objects={','.join(entry['objects'])}; materials={len(entry['materials'])}.",
                         "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
                         "runtime_path": entry["runtime_path"],
-                        "review_status": "candidate",
-                        "reviewer": "",
-                        "review_date": "",
-                        "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+                        "review_status": "approved",
+                        "reviewer": "Project Founder (Human Approval — DEC-015)",
+                        "review_date": "2026-11-27",
+                        "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
                         "performance_notes": f"triangles={entry['triangles']}, vertices={entry['vertices']}, glb_kb={entry['size_bytes'] // 1024}.",
                     }
                 )
 
     registry = {
-        "schema_version": "0.2.1-m1.1",
+        "schema_version": "0.3.0-m2",
         "project": "Industrial Empire",
-        "m1_human_pilot_approved": False,
-        "policy_note": "M1.1 Adaptive Industrial Realism (AIR) conceptual hybrid direction approved; concrete M1.1 implementation remains review_status='candidate' until user evaluation.",
+        "m1_human_pilot_approved": True,
+        "human_approval_record": "docs/decisions/M1_1_HUMAN_APPROVAL.md",
+        "human_approval_checkpoint": "v0.2.1-m1.1-candidate (cf442f6)",
+        "policy_note": "M1.1 Adaptive Industrial Realism (AIR) formally approved by founder (DEC-015, 2026-11-27). Historical M1/M1.1 reports and tags preserved untouched.",
         "required_asset_fields": REQUIRED_FIELDS,
         "allowed_source_kinds": ["original", "procedural", "external", "AI-assisted"],
         "allowed_review_statuses": ["placeholder", "candidate", "approved", "rejected"],
@@ -155,7 +157,7 @@ def main() -> int:
     }
 
     registry_path.write_text(json.dumps(registry, indent=2), encoding="utf-8")
-    print(f"ASSET_REGISTRY_UPDATE=PASS ({len(assets)} candidate assets registered)")
+    print(f"ASSET_REGISTRY_UPDATE=PASS ({len(assets)} approved assets registered, m1_human_pilot_approved=True)")
     return 0
 
 

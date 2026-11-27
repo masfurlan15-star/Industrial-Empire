@@ -11,7 +11,7 @@ Compilação com êxito.
     0 Aviso(s)
     0 Erro(s)
 
-Tempo Decorrido 00:00:08.02
+Tempo Decorrido 00:00:07.33
 === [2/2] Building Godot 4 .NET Game Project ===
   Determinando os projetos a serem restaurados...
   Todos os projetos estão atualizados para restauração.
@@ -23,5 +23,5 @@ Compilação com êxito.
     0 Aviso(s)
     0 Erro(s)
 
-Tempo Decorrido 00:00:06.45
+Tempo Decorrido 00:00:04.08
 BUILD_STATUS=PASS

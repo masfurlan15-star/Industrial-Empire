@@ -1,18 +1,45 @@
+using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using IndustrialEmpire.Application;
+using IndustrialEmpire.Application.Hydraulics;
 using IndustrialEmpire.Core;
+using IndustrialEmpire.Core.Hydraulics;
 
 namespace IndustrialEmpire.SimulationLab;
 
 public static class Program
 {
+    private static readonly JsonSerializerOptions JsonOpts = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
     public static int Main(string[] args)
     {
+        // M0 default options (preserved 100% backward compatible!)
         ulong seed = M0FixtureFactory.DefaultSeed;
         int ticks = 120;
         bool runRoundTrip = false;
         string? outputJsonPath = null;
+        string? outputCsvPath = null;
+
+        // M2 options
+        string? m2ScenarioArg = null;
+        bool m2BenchMode = false;
+        double m2Dt = 0.5;
+        int? m2Ticks = null;
+        double? m2DurationSec = null;
+        int? m2Equipments = null;
+        int? m2Networks = null;
+        string m2Topology = "independent";
+        int m2CommandEvery = 0;
+        string? compareFileA = null;
+        string? compareFileB = null;
 
         try
         {
@@ -32,6 +59,40 @@ public static class Program
                     case "--out":
                         outputJsonPath = GetNextArg(args, ref i, "--out");
                         break;
+                    case "--csv-out":
+                        outputCsvPath = GetNextArg(args, ref i, "--csv-out");
+                        break;
+                    case "--m2-scenario":
+                        m2ScenarioArg = GetNextArg(args, ref i, "--m2-scenario");
+                        break;
+                    case "--m2-bench":
+                        m2BenchMode = true;
+                        break;
+                    case "--m2-dt":
+                        m2Dt = double.Parse(GetNextArg(args, ref i, "--m2-dt"), CultureInfo.InvariantCulture);
+                        break;
+                    case "--m2-ticks":
+                        m2Ticks = int.Parse(GetNextArg(args, ref i, "--m2-ticks"), CultureInfo.InvariantCulture);
+                        break;
+                    case "--m2-duration":
+                        m2DurationSec = double.Parse(GetNextArg(args, ref i, "--m2-duration"), CultureInfo.InvariantCulture);
+                        break;
+                    case "--m2-equipments":
+                        m2Equipments = int.Parse(GetNextArg(args, ref i, "--m2-equipments"), CultureInfo.InvariantCulture);
+                        break;
+                    case "--m2-networks":
+                        m2Networks = int.Parse(GetNextArg(args, ref i, "--m2-networks"), CultureInfo.InvariantCulture);
+                        break;
+                    case "--m2-topology":
+                        m2Topology = GetNextArg(args, ref i, "--m2-topology").Trim().ToLowerInvariant();
+                        break;
+                    case "--m2-command-every":
+                        m2CommandEvery = int.Parse(GetNextArg(args, ref i, "--m2-command-every"), CultureInfo.InvariantCulture);
+                        break;
+                    case "--m2-compare":
+                        compareFileA = GetNextArg(args, ref i, "--m2-compare");
+                        compareFileB = GetNextArg(args, ref i, "--m2-compare");
+                        break;
                     case "--help":
                     case "-h":
                         PrintUsage();
@@ -43,110 +104,26 @@ public static class Program
                 }
             }
 
-            if (ticks <= 0)
+            if (compareFileA is not null && compareFileB is not null)
             {
-                Console.Error.WriteLine("--ticks must be a positive integer.");
-                return 2;
+                return RunCompareResults(compareFileA, compareFileB);
             }
 
-            SimulationWorkspaceService workspace = SimulationWorkspaceService.CreateDefaultM0Workspace(seed);
-            CommandResult stepResult = workspace.Execute(new StepSimulationCommand(ticks));
-            if (!stepResult.Succeeded)
+            if (m2BenchMode)
             {
-                Console.Error.WriteLine($"Simulation step failed [{stepResult.ErrorCode}]: {stepResult.Message}");
-                return 1;
+                return RunM2BenchSuite(seed, m2Dt, m2Ticks ?? 240, outputJsonPath, outputCsvPath);
             }
 
-            SimulationSummaryDto summary = workspace.GetSummary();
-            if (!summary.InvariantsValid)
+            if (!string.IsNullOrWhiteSpace(m2ScenarioArg) || m2Equipments.HasValue || m2Networks.HasValue)
             {
-                Console.Error.WriteLine("Domain invariants failed after stepping simulation.");
-                return 1;
+                int runTicks = m2Ticks ?? (m2DurationSec.HasValue ? Math.Max(1, (int)Math.Round(m2DurationSec.Value / m2Dt)) : 120);
+                return RunM2ScenarioCommand(
+                    m2ScenarioArg, seed, m2Dt, runTicks,
+                    m2Equipments, m2Networks, m2Topology, m2CommandEvery,
+                    runRoundTrip, outputJsonPath, outputCsvPath);
             }
 
-            bool roundTripVerified = false;
-            if (runRoundTrip)
-            {
-                string tempSnapshot = Path.Combine(Path.GetTempPath(), $"ie-m0-roundtrip-{Guid.NewGuid():N}.json");
-                try
-                {
-                    ExperimentalJsonStateStore store = new();
-                    workspace.SaveToStore(store, tempSnapshot);
-
-                    SimulationWorkspaceService reloaded = SimulationWorkspaceService.CreateDefaultM0Workspace(seed + 1);
-                    reloaded.LoadFromStore(store, tempSnapshot);
-                    SimulationSummaryDto reloadedSummary = reloaded.GetSummary();
-
-                    if (!string.Equals(summary.CanonicalDigest, reloadedSummary.CanonicalDigest, StringComparison.Ordinal))
-                    {
-                        Console.Error.WriteLine(
-                            $"Round-trip digest mismatch: before={summary.CanonicalDigest} after={reloadedSummary.CanonicalDigest}");
-                        return 1;
-                    }
-
-                    // Verify continued deterministic execution after reload matches un-reloaded continuation.
-                    workspace.Execute(new StepSimulationCommand(10));
-                    reloaded.Execute(new StepSimulationCommand(10));
-                    string digestA = workspace.GetSummary().CanonicalDigest;
-                    string digestB = reloaded.GetSummary().CanonicalDigest;
-                    if (!string.Equals(digestA, digestB, StringComparison.Ordinal))
-                    {
-                        Console.Error.WriteLine($"Post-reload continuation mismatch: {digestA} vs {digestB}");
-                        return 1;
-                    }
-
-                    summary = workspace.GetSummary();
-                    roundTripVerified = true;
-                }
-                finally
-                {
-                    if (File.Exists(tempSnapshot))
-                    {
-                        File.Delete(tempSnapshot);
-                    }
-
-                    string bak = tempSnapshot + ".bak";
-                    if (File.Exists(bak))
-                    {
-                        File.Delete(bak);
-                    }
-                }
-            }
-
-            Console.WriteLine("Industrial Empire — SimulationLab CLI (M0 Foundation Fixture)");
-            Console.WriteLine($"Fixture        : {summary.FixtureLabel}");
-            Console.WriteLine($"SchemaVersion  : {summary.SchemaVersion}");
-            Console.WriteLine($"Seed           : {summary.RootSeed}");
-            Console.WriteLine($"Tick           : {summary.Tick} (Elapsed: {summary.ElapsedSeconds.ToString("F1", CultureInfo.InvariantCulture)} s)");
-            Console.WriteLine($"InvariantsValid: {summary.InvariantsValid}");
-            Console.WriteLine($"Events         : {summary.EventCount}");
-            Console.WriteLine($"CanonicalDigest: {summary.CanonicalDigest}");
-            if (runRoundTrip)
-            {
-                Console.WriteLine($"RoundTripCheck : {(roundTripVerified ? "PASS" : "FAIL")} (experimental json-m0-experimental)");
-            }
-
-            foreach (AssetSummaryDto asset in summary.Assets)
-            {
-                Console.WriteLine(
-                    $"  - {asset.Id} [{asset.Mode}] ticks={asset.RunningTicks} wear={asset.WearFraction.ToString("F4", CultureInfo.InvariantCulture)} volM3={asset.AccumulatedVolumeM3.ToString("F6", CultureInfo.InvariantCulture)}");
-            }
-
-            if (!string.IsNullOrWhiteSpace(outputJsonPath))
-            {
-                string fullOut = Path.GetFullPath(outputJsonPath);
-                string? dir = Path.GetDirectoryName(fullOut);
-                if (!string.IsNullOrEmpty(dir))
-                {
-                    Directory.CreateDirectory(dir);
-                }
-
-                string serialized = JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(fullOut, serialized);
-                Console.WriteLine($"SummaryWritten : {fullOut}");
-            }
-
-            return 0;
+            return RunM0FixtureCommand(seed, ticks, runRoundTrip, outputJsonPath);
         }
         catch (Exception ex)
         {
@@ -155,19 +132,560 @@ public static class Program
         }
     }
 
+    private static int RunM0FixtureCommand(ulong seed, int ticks, bool runRoundTrip, string? outputJsonPath)
+    {
+        if (ticks <= 0)
+        {
+            Console.Error.WriteLine("--ticks must be a positive integer.");
+            return 2;
+        }
+
+        SimulationWorkspaceService workspace = SimulationWorkspaceService.CreateDefaultM0Workspace(seed);
+        CommandResult stepResult = workspace.Execute(new StepSimulationCommand(ticks));
+        if (!stepResult.Succeeded)
+        {
+            Console.Error.WriteLine($"Simulation step failed [{stepResult.ErrorCode}]: {stepResult.Message}");
+            return 1;
+        }
+
+        SimulationSummaryDto summary = workspace.GetSummary();
+        if (!summary.InvariantsValid)
+        {
+            Console.Error.WriteLine("Domain invariants failed after stepping simulation.");
+            return 1;
+        }
+
+        bool roundTripVerified = false;
+        if (runRoundTrip)
+        {
+            string tempSnapshot = Path.Combine(Path.GetTempPath(), $"ie-m0-roundtrip-{Guid.NewGuid():N}.json");
+            try
+            {
+                ExperimentalJsonStateStore store = new();
+                workspace.SaveToStore(store, tempSnapshot);
+
+                SimulationWorkspaceService reloaded = SimulationWorkspaceService.CreateDefaultM0Workspace(seed + 1);
+                reloaded.LoadFromStore(store, tempSnapshot);
+                SimulationSummaryDto reloadedSummary = reloaded.GetSummary();
+
+                if (!string.Equals(summary.CanonicalDigest, reloadedSummary.CanonicalDigest, StringComparison.Ordinal))
+                {
+                    Console.Error.WriteLine(
+                        $"Round-trip digest mismatch: before={summary.CanonicalDigest} after={reloadedSummary.CanonicalDigest}");
+                    return 1;
+                }
+
+                workspace.Execute(new StepSimulationCommand(10));
+                reloaded.Execute(new StepSimulationCommand(10));
+                string digestA = workspace.GetSummary().CanonicalDigest;
+                string digestB = reloaded.GetSummary().CanonicalDigest;
+                if (!string.Equals(digestA, digestB, StringComparison.Ordinal))
+                {
+                    Console.Error.WriteLine($"Post-reload continuation mismatch: {digestA} vs {digestB}");
+                    return 1;
+                }
+
+                summary = workspace.GetSummary();
+                roundTripVerified = true;
+            }
+            finally
+            {
+                if (File.Exists(tempSnapshot)) File.Delete(tempSnapshot);
+                string bak = tempSnapshot + ".bak";
+                if (File.Exists(bak)) File.Delete(bak);
+            }
+        }
+
+        Console.WriteLine("Industrial Empire — SimulationLab CLI (M0 Foundation Fixture)");
+        Console.WriteLine($"Fixture        : {summary.FixtureLabel}");
+        Console.WriteLine($"SchemaVersion  : {summary.SchemaVersion}");
+        Console.WriteLine($"Seed           : {summary.RootSeed}");
+        Console.WriteLine($"Tick           : {summary.Tick} (Elapsed: {summary.ElapsedSeconds.ToString("F1", CultureInfo.InvariantCulture)} s)");
+        Console.WriteLine($"InvariantsValid: {summary.InvariantsValid}");
+        Console.WriteLine($"Events         : {summary.EventCount}");
+        Console.WriteLine($"CanonicalDigest: {summary.CanonicalDigest}");
+        if (runRoundTrip)
+        {
+            Console.WriteLine($"RoundTripCheck : {(roundTripVerified ? "PASS" : "FAIL")} (experimental json-m0-experimental)");
+        }
+
+        foreach (AssetSummaryDto asset in summary.Assets)
+        {
+            Console.WriteLine(
+                $"  - {asset.Id} [{asset.Mode}] ticks={asset.RunningTicks} wear={asset.WearFraction.ToString("F4", CultureInfo.InvariantCulture)} volM3={asset.AccumulatedVolumeM3.ToString("F6", CultureInfo.InvariantCulture)}");
+        }
+
+        WriteJsonIfRequested(outputJsonPath, summary);
+        return 0;
+    }
+
+    private sealed record M2BenchmarkEntry(
+        string CaseId,
+        string TopologyMode,
+        int EquipmentCount,
+        int NetworkCount,
+        int TotalHydraulicNodes,
+        int TotalHydraulicLinks,
+        int LargestCoupledNodes,
+        int LargestCoupledLinks,
+        int TicksExecuted,
+        double TickDtSeconds,
+        double SimulatedDurationSeconds,
+        double LoadTimeMs,
+        double AvgTickMs,
+        double MedianTickMs,
+        double P95TickMs,
+        double P99TickMs,
+        double RealtimeSpeedupFactor,
+        double AvgGgaIterationsPerTick,
+        int ConvergenceFailures,
+        double MaxLocalNodeResidualM3s,
+        double MaxCumulativeMassErrorM3,
+        bool AllMassConserved,
+        double TotalElectricalEnergyKwh,
+        double TotalHydraulicEnergyKwh,
+        double AllocatedKbPerTick,
+        int Gen0Collections,
+        int Gen1Collections,
+        int Gen2Collections,
+        double WorkingSetStartMb,
+        double WorkingSetEndMb,
+        double MemoryGrowthMb,
+        string CanonicalDigest);
+
+    private static int RunM2ScenarioCommand(
+        string? scenarioArg,
+        ulong seed,
+        double dt,
+        int ticks,
+        int? customEquipments,
+        int? customNetworks,
+        string topologyArg,
+        int commandEvery,
+        bool runRoundTrip,
+        string? outputJsonPath,
+        string? outputCsvPath)
+    {
+        List<M2BenchmarkEntry> entries = [];
+
+        if (customEquipments.HasValue || customNetworks.HasValue)
+        {
+            int eqCount = customEquipments ?? (customNetworks!.Value * 10);
+            HydraulicTopologyPattern pat = topologyArg == "coupled"
+                ? HydraulicTopologyPattern.CoupledPlantNetwork
+                : HydraulicTopologyPattern.IndependentNetworks;
+            entries.Add(MeasureScalabilityCase($"CUSTOM-{pat}-{eqCount}eq", eqCount, pat, seed, dt, ticks, commandEvery));
+        }
+        else if (string.Equals(scenarioArg, "ALL", StringComparison.OrdinalIgnoreCase))
+        {
+            HydraulicScenarioId[] all12 =
+            [
+                HydraulicScenarioId.H01_TankMassBalance,
+                HydraulicScenarioId.H02_TankToTankGravity,
+                HydraulicScenarioId.H03_TwoReservoirsPipe,
+                HydraulicScenarioId.H04_PumpSystemCurve,
+                HydraulicScenarioId.H05_ParallelPumps,
+                HydraulicScenarioId.H06_ValveThrottleShutoff,
+                HydraulicScenarioId.H07_BranchedNetwork,
+                HydraulicScenarioId.H08_RecirculationLoop,
+                HydraulicScenarioId.H09_EmptyFullOverflow,
+                HydraulicScenarioId.H10_DisconnectedDiagnostics,
+                HydraulicScenarioId.H11_MultipleIndependentNetworks,
+                HydraulicScenarioId.H12_MultiFacilitySharedHeader
+            ];
+            foreach (HydraulicScenarioId id in all12)
+            {
+                entries.Add(MeasureNamedScenario(id, seed, dt, ticks, commandEvery, runRoundTrip));
+            }
+        }
+        else
+        {
+            HydraulicScenarioId id = ParseScenarioId(scenarioArg!);
+            entries.Add(MeasureNamedScenario(id, seed, dt, ticks, commandEvery, runRoundTrip));
+        }
+
+        Console.WriteLine("Industrial Empire — SimulationLab CLI (M2 Hydraulic Core 0.3.0)");
+        foreach (M2BenchmarkEntry e in entries)
+        {
+            Console.WriteLine(
+                $"[{e.CaseId}] mode={e.TopologyMode} eq={e.EquipmentCount} nets={e.NetworkCount} nodes={e.TotalHydraulicNodes} links={e.TotalHydraulicLinks} " +
+                $"maxComp={e.LargestCoupledNodes}N/{e.LargestCoupledLinks}L | avgTick={e.AvgTickMs:F3}ms P95={e.P95TickMs:F3}ms speedup={e.RealtimeSpeedupFactor:F1}x " +
+                $"iters={e.AvgGgaIterationsPerTick:F1} fail={e.ConvergenceFailures} maxRes={e.MaxLocalNodeResidualM3s:E2} massErr={e.MaxCumulativeMassErrorM3:E2} " +
+                $"conserved={e.AllMassConserved} digest={e.CanonicalDigest[..12]}");
+        }
+
+        WriteJsonIfRequested(outputJsonPath, new
+        {
+            schemaVersion = "0.3.0-m2-lab",
+            timestampUtc = DateTime.UtcNow.ToString("O"),
+            seed,
+            tickDtSeconds = dt,
+            entries
+        });
+
+        if (!string.IsNullOrWhiteSpace(outputCsvPath))
+        {
+            WriteCsv(outputCsvPath, entries);
+        }
+
+        bool allOk = entries.All(e => e.ConvergenceFailures == 0 && e.AllMassConserved);
+        Console.WriteLine($"M2_SIMLAB_STATUS={(allOk ? "PASS" : "FAIL")}");
+        return allOk ? 0 : 1;
+    }
+
+    private static int RunM2BenchSuite(ulong seed, double dt, int ticks, string? outJson, string? outCsv)
+    {
+        Console.WriteLine($"Industrial Empire — M2 Progressive Headless Hydraulic Benchmark (seed={seed}, dt={dt}s, ticks={ticks})");
+
+        // Warmup JIT cleanly before collecting timing & GC metrics
+        _ = MeasureScalabilityCase("WARMUP", 25, HydraulicTopologyPattern.CoupledPlantNetwork, seed, dt, 20, 0);
+
+        List<M2BenchmarkEntry> entries = [];
+        int[] scales = [25, 100, 500, 1000, 2500];
+
+        // 1. Independent multi-station complexes
+        foreach (int eq in scales)
+        {
+            int t = eq >= 2500 ? Math.Min(ticks, 120) : ticks;
+            M2BenchmarkEntry e = MeasureScalabilityCase($"IND_{eq:0000}eq", eq, HydraulicTopologyPattern.IndependentNetworks, seed, dt, t, commandEvery: 20);
+            entries.Add(e);
+            PrintBenchRow(e);
+        }
+
+        // 2. Single large physically coupled looped plant networks (honest large-network proof!)
+        foreach (int eq in scales)
+        {
+            int t = eq >= 2500 ? Math.Min(ticks, 80) : (eq >= 1000 ? Math.Min(ticks, 120) : ticks);
+            M2BenchmarkEntry e = MeasureScalabilityCase($"COUPLED_{eq:0000}eq", eq, HydraulicTopologyPattern.CoupledPlantNetwork, seed, dt, t, commandEvery: 20);
+            entries.Add(e);
+            PrintBenchRow(e);
+        }
+
+        WriteJsonIfRequested(outJson, new
+        {
+            schemaVersion = "0.3.0-m2-bench",
+            timestampUtc = DateTime.UtcNow.ToString("O"),
+            runtime = Environment.Version.ToString(),
+            os = Environment.OSVersion.ToString(),
+            processors = Environment.ProcessorCount,
+            seed,
+            tickDtSeconds = dt,
+            entries
+        });
+
+        if (!string.IsNullOrWhiteSpace(outCsv))
+        {
+            WriteCsv(outCsv, entries);
+        }
+
+        bool allOk = entries.All(e => e.ConvergenceFailures == 0 && e.AllMassConserved);
+        Console.WriteLine($"M2_HEADLESS_BENCH_STATUS={(allOk ? "PASS" : "FAIL")}");
+        return allOk ? 0 : 1;
+    }
+
+    private static void PrintBenchRow(M2BenchmarkEntry e)
+    {
+        Console.WriteLine(
+            $"  {e.CaseId,-14} | nets={e.NetworkCount,3} nodes={e.TotalHydraulicNodes,4} links={e.TotalHydraulicLinks,4} maxComp={e.LargestCoupledNodes,4}N | " +
+            $"avg={e.AvgTickMs,7:F3}ms med={e.MedianTickMs,7:F3}ms P95={e.P95TickMs,7:F3}ms P99={e.P99TickMs,7:F3}ms | " +
+            $"speedup={e.RealtimeSpeedupFactor,7:F1}x iters={e.AvgGgaIterationsPerTick,5:F1} alloc={e.AllocatedKbPerTick,7:F1}KB/t " +
+            $"massErr={e.MaxCumulativeMassErrorM3:E1} ok={e.AllMassConserved}");
+    }
+
+    private static M2BenchmarkEntry MeasureNamedScenario(
+        HydraulicScenarioId id,
+        ulong seed,
+        double dt,
+        int ticks,
+        int commandEvery,
+        bool roundTripCheck)
+    {
+        Stopwatch swLoad = Stopwatch.StartNew();
+        HydraulicScenarioBundle bundle = HydraulicScenarioLibrary.CreateScenario(id, seed, dt);
+        swLoad.Stop();
+
+        M2BenchmarkEntry result = ExecuteAndMeasure(
+            bundle.Code,
+            bundle.Engine.Networks.Count == 1 ? "Single/Coupled" : "MultiNetwork",
+            bundle,
+            ticks,
+            commandEvery,
+            swLoad.Elapsed.TotalMilliseconds);
+
+        if (roundTripCheck)
+        {
+            string tmp = Path.Combine(Path.GetTempPath(), $"ie-m2-rt-{Guid.NewGuid():N}.json");
+            try
+            {
+                HydraulicJsonStateStore store = new();
+                store.SaveHydraulic(tmp, bundle.Engine.CreateSnapshot());
+                HydraulicScenarioBundle reloaded = HydraulicScenarioLibrary.CreateScenario(id, seed + 99, dt);
+                reloaded.Engine.RestoreSnapshot(store.LoadHydraulic(tmp));
+                bundle.Engine.StepTicks(10);
+                reloaded.Engine.StepTicks(10);
+                if (!string.Equals(bundle.Engine.ComputeCanonicalDigest(), reloaded.Engine.ComputeCanonicalDigest(), StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException($"M2 round-trip continuation mismatch on {bundle.Code}.");
+                }
+            }
+            finally
+            {
+                if (File.Exists(tmp)) File.Delete(tmp);
+                if (File.Exists(tmp + ".bak")) File.Delete(tmp + ".bak");
+            }
+        }
+
+        return result;
+    }
+
+    private static M2BenchmarkEntry MeasureScalabilityCase(
+        string caseId,
+        int targetEquipments,
+        HydraulicTopologyPattern pattern,
+        ulong seed,
+        double dt,
+        int ticks,
+        int commandEvery)
+    {
+        Stopwatch swLoad = Stopwatch.StartNew();
+        HydraulicScenarioBundle bundle = HydraulicScenarioLibrary.BuildHeadlessScalabilityComplex(targetEquipments, pattern, seed, dt);
+        swLoad.Stop();
+
+        return ExecuteAndMeasure(
+            caseId,
+            pattern.ToString(),
+            bundle,
+            ticks,
+            commandEvery,
+            swLoad.Elapsed.TotalMilliseconds);
+    }
+
+    private static M2BenchmarkEntry ExecuteAndMeasure(
+        string caseId,
+        string topologyMode,
+        HydraulicScenarioBundle bundle,
+        int ticks,
+        int commandEvery,
+        double loadTimeMs)
+    {
+        HydraulicSimulationEngine engine = bundle.Engine;
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        int g0Before = GC.CollectionCount(0);
+        int g1Before = GC.CollectionCount(1);
+        int g2Before = GC.CollectionCount(2);
+        long allocBefore = GC.GetTotalAllocatedBytes(precise: true);
+        double wsStartMb = Environment.WorkingSet / (1024.0 * 1024.0);
+
+        List<double> tickMs = new(ticks);
+        int convFailures = 0;
+        double totalIters = 0.0;
+        double maxRes = 0.0;
+        double maxMassErr = 0.0;
+        bool allConserved = true;
+
+        HydraulicNetworkRuntime? firstNet = engine.Networks.FirstOrDefault();
+        string? firstValveId = firstNet?.Definition.Links.FirstOrDefault(l => l.Kind == HydraulicLinkKind.Valve && l.Valve!.Kind != ValveKind.Check)?.LinkId;
+
+        Stopwatch swTick = new();
+        for (int t = 1; t <= ticks; t++)
+        {
+            if (commandEvery > 0 && t % commandEvery == 0 && firstNet is not null && firstValveId is not null)
+            {
+                double opening = (t / commandEvery) % 2 == 0 ? 0.85 : 0.55;
+                engine.EnqueueCommand(firstNet.Definition.NetworkId, firstValveId, HydraulicCommandKind.SetValveOpening, opening, targetTick: t);
+            }
+
+            swTick.Restart();
+            IReadOnlyDictionary<string, HydraulicStepResult> stepResults = engine.StepOneTick();
+            swTick.Stop();
+            tickMs.Add(swTick.Elapsed.TotalMilliseconds);
+
+            foreach (HydraulicStepResult r in stepResults.Values)
+            {
+                totalIters += r.TotalGgaIterations;
+                if (!r.Converged) convFailures++;
+                if (r.Audit.MaxLocalNodeResidualM3s > maxRes) maxRes = r.Audit.MaxLocalNodeResidualM3s;
+                double absMass = Math.Abs(r.Audit.CumulativeMassBalanceErrorM3);
+                if (absMass > maxMassErr) maxMassErr = absMass;
+                if (!r.Audit.MassConservedWithinTolerance) allConserved = false;
+            }
+        }
+
+        long allocAfter = GC.GetTotalAllocatedBytes(precise: true);
+        int g0After = GC.CollectionCount(0);
+        int g1After = GC.CollectionCount(1);
+        int g2After = GC.CollectionCount(2);
+        double wsEndMb = Environment.WorkingSet / (1024.0 * 1024.0);
+
+        tickMs.Sort();
+        double avgMs = tickMs.Average();
+        double medMs = tickMs[tickMs.Count / 2];
+        double p95Ms = tickMs[(int)Math.Min(tickMs.Count - 1, Math.Floor(tickMs.Count * 0.95))];
+        double p99Ms = tickMs[(int)Math.Min(tickMs.Count - 1, Math.Floor(tickMs.Count * 0.99))];
+
+        double totalElecKwh = engine.Networks.Sum(n => UnitConversions.JoulesToKilowattHours(n.CumulativeElectricalEnergyJ));
+        double totalHydKwh = engine.Networks.Sum(n => UnitConversions.JoulesToKilowattHours(n.CumulativeHydraulicEnergyJ));
+        double simSec = ticks * engine.Clock.TickDurationSeconds;
+        double speedup = avgMs > 1.0e-6 ? (engine.Clock.TickDurationSeconds * 1000.0) / avgMs : 0.0;
+
+        return new M2BenchmarkEntry(
+            CaseId: caseId,
+            TopologyMode: topologyMode,
+            EquipmentCount: bundle.EquipmentCount,
+            NetworkCount: engine.Networks.Count,
+            TotalHydraulicNodes: bundle.TotalHydraulicNodes,
+            TotalHydraulicLinks: bundle.TotalHydraulicLinks,
+            LargestCoupledNodes: bundle.LargestCoupledComponentNodes,
+            LargestCoupledLinks: bundle.LargestCoupledComponentLinks,
+            TicksExecuted: ticks,
+            TickDtSeconds: engine.Clock.TickDurationSeconds,
+            SimulatedDurationSeconds: simSec,
+            LoadTimeMs: Math.Round(loadTimeMs, 3),
+            AvgTickMs: Math.Round(avgMs, 4),
+            MedianTickMs: Math.Round(medMs, 4),
+            P95TickMs: Math.Round(p95Ms, 4),
+            P99TickMs: Math.Round(p99Ms, 4),
+            RealtimeSpeedupFactor: Math.Round(speedup, 2),
+            AvgGgaIterationsPerTick: Math.Round(totalIters / Math.Max(1, ticks * engine.Networks.Count), 2),
+            ConvergenceFailures: convFailures,
+            MaxLocalNodeResidualM3s: maxRes,
+            MaxCumulativeMassErrorM3: maxMassErr,
+            AllMassConserved: allConserved,
+            TotalElectricalEnergyKwh: Math.Round(totalElecKwh, 6),
+            TotalHydraulicEnergyKwh: Math.Round(totalHydKwh, 6),
+            AllocatedKbPerTick: Math.Round((allocAfter - allocBefore) / (1024.0 * ticks), 2),
+            Gen0Collections: g0After - g0Before,
+            Gen1Collections: g1After - g1Before,
+            Gen2Collections: g2After - g2Before,
+            WorkingSetStartMb: Math.Round(wsStartMb, 2),
+            WorkingSetEndMb: Math.Round(wsEndMb, 2),
+            MemoryGrowthMb: Math.Round(wsEndMb - wsStartMb, 2),
+            CanonicalDigest: engine.ComputeCanonicalDigest());
+    }
+
+    private static int RunCompareResults(string pathA, string pathB)
+    {
+        using JsonDocument docA = JsonDocument.Parse(File.ReadAllText(pathA));
+        using JsonDocument docB = JsonDocument.Parse(File.ReadAllText(pathB));
+        Dictionary<string, JsonElement> mapA = docA.RootElement.GetProperty("entries").EnumerateArray()
+            .ToDictionary(e => e.GetProperty("caseId").GetString() ?? "");
+        Dictionary<string, JsonElement> mapB = docB.RootElement.GetProperty("entries").EnumerateArray()
+            .ToDictionary(e => e.GetProperty("caseId").GetString() ?? "");
+
+        Console.WriteLine($"Comparing SimulationLab results: {pathA} vs {pathB}");
+        bool anyMismatch = false;
+        foreach (string key in mapA.Keys.OrderBy(k => k, StringComparer.Ordinal))
+        {
+            if (!mapB.TryGetValue(key, out JsonElement b))
+            {
+                Console.WriteLine($"  [{key}] ONLY IN A");
+                continue;
+            }
+            JsonElement a = mapA[key];
+            string digA = a.GetProperty("canonicalDigest").GetString() ?? "";
+            string digB = b.GetProperty("canonicalDigest").GetString() ?? "";
+            double avgA = a.GetProperty("avgTickMs").GetDouble();
+            double avgB = b.GetProperty("avgTickMs").GetDouble();
+            double deltaPct = avgA > 1e-6 ? ((avgB - avgA) / avgA) * 100.0 : 0.0;
+            bool exact = string.Equals(digA, digB, StringComparison.Ordinal);
+            if (!exact) anyMismatch = true;
+            Console.WriteLine($"  [{key}] digestMatch={exact} avgTick: {avgA:F3}ms -> {avgB:F3}ms ({deltaPct:+0.0;-0.0}%)");
+        }
+
+        Console.WriteLine($"M2_COMPARE_STATUS={(anyMismatch ? "DIVERGED" : "EXACT_MATCH")}");
+        return anyMismatch ? 1 : 0;
+    }
+
+    private static HydraulicScenarioId ParseScenarioId(string raw) => raw.Trim().ToUpperInvariant() switch
+    {
+        "H01" => HydraulicScenarioId.H01_TankMassBalance,
+        "H02" => HydraulicScenarioId.H02_TankToTankGravity,
+        "H03" => HydraulicScenarioId.H03_TwoReservoirsPipe,
+        "H04" => HydraulicScenarioId.H04_PumpSystemCurve,
+        "H05" => HydraulicScenarioId.H05_ParallelPumps,
+        "H06" => HydraulicScenarioId.H06_ValveThrottleShutoff,
+        "H07" => HydraulicScenarioId.H07_BranchedNetwork,
+        "H08" => HydraulicScenarioId.H08_RecirculationLoop,
+        "H09" => HydraulicScenarioId.H09_EmptyFullOverflow,
+        "H10" => HydraulicScenarioId.H10_DisconnectedDiagnostics,
+        "H11" => HydraulicScenarioId.H11_MultipleIndependentNetworks,
+        "H12" => HydraulicScenarioId.H12_MultiFacilitySharedHeader,
+        "S1" => HydraulicScenarioId.LiveComplex_S1_25Eq,
+        "S2" => HydraulicScenarioId.LiveComplex_S2_100Eq,
+        "S3" => HydraulicScenarioId.LiveComplex_S3_500Eq,
+        _ => throw new ArgumentException($"Unknown M2 scenario '{raw}'. Use H01..H12, S1..S3, or ALL.")
+    };
+
+    private static void WriteJsonIfRequested(string? path, object payload)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        string full = Path.GetFullPath(path);
+        string? dir = Path.GetDirectoryName(full);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        File.WriteAllText(full, JsonSerializer.Serialize(payload, JsonOpts), new UTF8Encoding(false));
+        Console.WriteLine($"SummaryWritten : {full}");
+    }
+
+    private static void WriteCsv(string path, List<M2BenchmarkEntry> entries)
+    {
+        string full = Path.GetFullPath(path);
+        string? dir = Path.GetDirectoryName(full);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+        StringBuilder sb = new();
+        sb.AppendLine("caseId,topologyMode,equipmentCount,networkCount,totalNodes,totalLinks,largestCoupledNodes,largestCoupledLinks,ticks,dtSec,simSec,loadMs,avgTickMs,medianTickMs,p95TickMs,p99TickMs,speedupX,avgIters,convFailures,maxLocalResM3s,maxCumMassErrM3,massConserved,elecKwh,hydKwh,allocKbPerTick,gen0,gen1,gen2,wsStartMb,wsEndMb,memGrowthMb,digest");
+        foreach (M2BenchmarkEntry e in entries)
+        {
+            sb.AppendLine(string.Join(",",
+                e.CaseId, e.TopologyMode, e.EquipmentCount, e.NetworkCount, e.TotalHydraulicNodes, e.TotalHydraulicLinks,
+                e.LargestCoupledNodes, e.LargestCoupledLinks, e.TicksExecuted,
+                e.TickDtSeconds.ToString(CultureInfo.InvariantCulture),
+                e.SimulatedDurationSeconds.ToString(CultureInfo.InvariantCulture),
+                e.LoadTimeMs.ToString(CultureInfo.InvariantCulture),
+                e.AvgTickMs.ToString(CultureInfo.InvariantCulture),
+                e.MedianTickMs.ToString(CultureInfo.InvariantCulture),
+                e.P95TickMs.ToString(CultureInfo.InvariantCulture),
+                e.P99TickMs.ToString(CultureInfo.InvariantCulture),
+                e.RealtimeSpeedupFactor.ToString(CultureInfo.InvariantCulture),
+                e.AvgGgaIterationsPerTick.ToString(CultureInfo.InvariantCulture),
+                e.ConvergenceFailures,
+                e.MaxLocalNodeResidualM3s.ToString("E4", CultureInfo.InvariantCulture),
+                e.MaxCumulativeMassErrorM3.ToString("E4", CultureInfo.InvariantCulture),
+                e.AllMassConserved,
+                e.TotalElectricalEnergyKwh.ToString(CultureInfo.InvariantCulture),
+                e.TotalHydraulicEnergyKwh.ToString(CultureInfo.InvariantCulture),
+                e.AllocatedKbPerTick.ToString(CultureInfo.InvariantCulture),
+                e.Gen0Collections, e.Gen1Collections, e.Gen2Collections,
+                e.WorkingSetStartMb.ToString(CultureInfo.InvariantCulture),
+                e.WorkingSetEndMb.ToString(CultureInfo.InvariantCulture),
+                e.MemoryGrowthMb.ToString(CultureInfo.InvariantCulture),
+                e.CanonicalDigest));
+        }
+
+        File.WriteAllText(full, sb.ToString(), new UTF8Encoding(false));
+        Console.WriteLine($"CsvWritten     : {full}");
+    }
+
     private static string GetNextArg(string[] args, ref int index, string flag)
     {
         if (index + 1 >= args.Length)
         {
             throw new ArgumentException($"Missing value for {flag}.");
         }
-
         index++;
         return args[index];
     }
 
     private static void PrintUsage()
     {
-        Console.WriteLine("Usage: IndustrialEmpire.SimulationLab [--seed <ulong>] [--ticks <int>] [--roundtrip-check] [--out <path>]");
+        Console.WriteLine("Industrial Empire SimulationLab CLI (M0 + M2):");
+        Console.WriteLine("  M0: [--seed <ulong>] [--ticks <int>] [--roundtrip-check] [--out <json>]");
+        Console.WriteLine("  M2: [--m2-scenario <H01..H12|S1..S3|ALL>] [--m2-dt <sec>] [--m2-ticks <int>] [--m2-duration <sec>]");
+        Console.WriteLine("      [--m2-equipments <int>] [--m2-networks <int>] [--m2-topology <independent|coupled>]");
+        Console.WriteLine("      [--m2-command-every <ticks>] [--m2-bench] [--out <json>] [--csv-out <csv>]");
+        Console.WriteLine("      [--m2-compare <fileA.json> <fileB.json>]");
     }
 }

@@ -43,3 +43,19 @@
 
 ### Real Defects Caught & Fixed During M1.1 Visual QA (Pass 1 → Pass 2)
 6. **Solid yellow roof slab & tank cap on LOD2/LOD3 proxies (`PASS 1 FAIL -> PASS 2 FIXED`, `OL-008`):** Inspecting Pass 1 captures (`compare_s2_air_hybrid.png`, `air_s3_500eq_complex.png`, `air_s4_1000eq_complex.png`) revealed that `catwalk_platform_module` LOD2/LOD3 used a solid ochre box representing handrails (reading as a bright yellow roof slab) and `tank_vertical_20m3` LOD3 used a solid ochre cylinder cap on top (reading as yellow bottle-caps on distant tanks). Fixed in `art-source/procedural/build_lod_proxies.py` by replacing solid boxes/caps with hollow thin perimeter handrail segments, and increased `Lod1MaxDistance` (`54 m`) / `Lod2MaxDistance` (`112 m`) in `AdaptiveLodEvaluator`. Re-exported all 36 proxies, re-validated the 83-asset registry, re-captured all 13 PNGs + MP4, and verified seamless silhouettes in Pass 2.
+
+---
+
+## M2 (`0.3.0`) — Live ISC Hydraulic Integration Visual QA (`reports/visual_qa_m2/`)
+> **Art Governance Status:** M1.1 AIR implementation formally approved by human founder (`DEC-015`, `docs/decisions/M1_1_HUMAN_APPROVAL.md`, `m1_human_pilot_approved = true`). M2 preserves all 83 approved assets without altering art direction.
+
+### Automated Capture Suite (`1600×900`, `forward_plus`)
+- `m2_h04_pump_station_ptbr.png` & `m2_h04_pump_station_en.png` — Live pump/tank station (`H04`) showing real sight-glass levels, flow chevrons, power & mass conservation audit in PT-BR and EN
+- `m2_h06_shutoff_deadhead.png` — Full topological valve closure (`0%`), zero flow, `4.38 kW` shutoff electrical draw, and `PumpDeadHead`/`DemandUnmet` alarms
+- `m2_h08_recirculation_flow_overlay.png` — Closed recirculation loop with `Flow` data overlay
+- `m2_h09_overflow_boundary.png` — Empty source tank (`0%`, amber) and full overflowing destination tank (`100%`, terracotta) with `Level` overlay and exact `4.4e-16 m³` mass conservation
+- `m2_h12_multifacility.png` — Multi-facility simultaneous operation (coupled shared header + independent unit)
+- `m2_live_s3_500eq_pressure_overlay.png` & `m2_live_s3_500eq_energy_overlay.png` — `500` live physically-simulated equipments (`50` active hydraulic networks) with `Pressure` and `Energy` overlays + Diagnostics drawer
+
+### Real UI Polish Defects Caught & Fixed During M2 Visual QA
+7. **EN header subtitle & H06 shutoff slider sync (`PASS 1 MINOR -> PASS 2 FIXED`):** Inspecting Pass 1 captures showed `m2_h04_pump_station_en.png` left the scenario header line and `"Alarmes"` label in Portuguese, and `m2_h06_shutoff_deadhead.png` did not refresh the valve slider UI after programmatic shutoff (`0%`). Fixed in `Main.cs` and `PilotUiController.cs`, and re-captured cleanly.

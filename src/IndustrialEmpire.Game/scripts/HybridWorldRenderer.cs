@@ -3,9 +3,20 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Godot;
 using IndustrialEmpire.Application;
+using IndustrialEmpire.Application.Hydraulics;
 using IndustrialEmpire.Core;
+using IndustrialEmpire.Core.Hydraulics;
 
 namespace IndustrialEmpire.Game;
+
+public enum HydraulicVisualOverlayMode
+{
+    None = 0,
+    Flow = 1,
+    Pressure = 2,
+    Level = 3,
+    Energy = 4
+}
 
 public enum ScalabilityRenderMode
 {
@@ -61,6 +72,16 @@ public sealed class HybridWorldRenderer
     private readonly Dictionary<int, Node3D> _activeNodes = new();
     private readonly Dictionary<int, List<Node3D>> _nodeRotors = new();
     private readonly Dictionary<int, List<Node3D>> _nodeNeedles = new();
+    private readonly Dictionary<int, List<Node3D>> _nodeHandwheels = new();
+    private readonly Dictionary<int, MeshInstance3D> _tankLevelColumns = new();
+    private readonly Dictionary<int, MeshInstance3D> _flowMarkers = new();
+    private readonly Dictionary<int, double> _livePumpSpeedFactor = new();
+    private readonly Dictionary<int, double> _liveGaugeBar = new();
+    private readonly Dictionary<int, double> _liveValveOpening = new();
+    private readonly Dictionary<int, double> _liveTankFill = new();
+    private readonly Dictionary<int, double> _liveFlowM3s = new();
+    private HydraulicVisualOverlayMode _dataOverlayMode = HydraulicVisualOverlayMode.None;
+    private bool _physicsVisualMode;
     private readonly Dictionary<(string SectorId, string AssetKey, EquipmentVisualLod Lod), MultiMeshSlot> _multiMeshes = new();
     private readonly Dictionary<int, (MultiMeshSlot Slot, int InstanceIndex)> _equipmentMultiMeshLookup = new();
 
@@ -128,6 +149,14 @@ public sealed class HybridWorldRenderer
         _activeNodes.Clear();
         _nodeRotors.Clear();
         _nodeNeedles.Clear();
+        _nodeHandwheels.Clear();
+        _tankLevelColumns.Clear();
+        _flowMarkers.Clear();
+        _livePumpSpeedFactor.Clear();
+        _liveGaugeBar.Clear();
+        _liveValveOpening.Clear();
+        _liveTankFill.Clear();
+        _liveFlowM3s.Clear();
         _multiMeshes.Clear();
         _equipmentMultiMeshLookup.Clear();
         _selectedIndex = -1;
@@ -367,6 +396,260 @@ public sealed class HybridWorldRenderer
         _lastTransitions = transitions;
     }
 
+    public void SetDataOverlayMode(HydraulicVisualOverlayMode overlay)
+    {
+        _dataOverlayMode = overlay;
+    }
+
+    public void SetPhysicsVisualMode(bool active)
+    {
+        _physicsVisualMode = active;
+    }
+
+    /// <summary>
+    /// Synchronizes authoritative ISC hydraulic results to AIR visuals (read-only consumer of ISC state!).
+    /// Drives real tank sight-glass levels, pump shaft speeds, valve handwheel angles, gauge needles,
+    /// flow direction chevrons, alarm tints, and optional Flow/Pressure/Level/Energy data overlays.
+    /// </summary>
+    public double SyncHydraulicsToVisuals(
+        HydraulicScenarioBundle bundle,
+        IReadOnlyDictionary<string, HydraulicStepResult> latestResults)
+    {
+        if (_manifest is null || latestResults.Count == 0) return 0.0;
+        Stopwatch sw = Stopwatch.StartNew();
+
+        // Pre-index results by (NetworkId, NodeId / LinkId) for O(1) lookup across 500+ equipments
+        Dictionary<(string Net, string Node), HydraulicNodeResult> nodeMap = new();
+        Dictionary<(string Net, string Node), HydraulicTankResult> tankMap = new();
+        Dictionary<(string Net, string Link), HydraulicLinkResult> linkMap = new();
+
+        foreach (HydraulicStepResult r in latestResults.Values)
+        {
+            for (int i = 0; i < r.Nodes.Count; i++) nodeMap[(r.NetworkId, r.Nodes[i].NodeId)] = r.Nodes[i];
+            for (int i = 0; i < r.Tanks.Count; i++) tankMap[(r.NetworkId, r.Tanks[i].NodeId)] = r.Tanks[i];
+            for (int i = 0; i < r.Links.Count; i++) linkMap[(r.NetworkId, r.Links[i].LinkId)] = r.Links[i];
+        }
+
+        IReadOnlyList<EquipmentEntity> equipments = _manifest.Equipments;
+        for (int i = 0; i < equipments.Count; i++)
+        {
+            EquipmentEntity eq = equipments[i];
+            if (!bundle.BindingsByEquipmentId.TryGetValue(eq.Id.Value, out EquipmentHydraulicBinding? bind))
+            {
+                continue;
+            }
+
+            bundle.Engine.TryGetNetwork(bind.NetworkId, out HydraulicNetworkRuntime? rt);
+            Color tint = Colors.White;
+            EquipmentOperationalState opState = EquipmentOperationalState.Running;
+            double loadMetric = 0.0;
+
+            if (bind.HydraulicNodeId is not null && tankMap.TryGetValue((bind.NetworkId, bind.HydraulicNodeId), out HydraulicTankResult? tk))
+            {
+                _liveTankFill[i] = tk.FillFraction;
+                loadMetric = tk.FillFraction;
+                opState = (tk.IsEmpty || tk.StepOverflowVolumeM3 > 1e-6)
+                    ? EquipmentOperationalState.Faulted
+                    : EquipmentOperationalState.Running;
+
+                UpdateTankSightGlassVisual(i, eq, tk);
+
+                if (_dataOverlayMode == HydraulicVisualOverlayMode.Level)
+                {
+                    tint = EvaluateLevelHeatColor(tk.FillFraction);
+                }
+                else if (_dataOverlayMode == HydraulicVisualOverlayMode.Pressure && nodeMap.TryGetValue((bind.NetworkId, bind.HydraulicNodeId), out HydraulicNodeResult? tNode))
+                {
+                    tint = EvaluatePressureHeatColor(UnitConversions.PaToBar(tNode.GaugePressurePa));
+                }
+                else
+                {
+                    tint = tk.StepOverflowVolumeM3 > 1e-6
+                        ? new Color("#D47B6A")
+                        : (tk.IsEmpty ? new Color("#D9B26F") : Colors.White);
+                }
+            }
+            else if (bind.HydraulicNodeId is not null && nodeMap.TryGetValue((bind.NetworkId, bind.HydraulicNodeId), out HydraulicNodeResult? nd))
+            {
+                double bar = UnitConversions.PaToBar(nd.GaugePressurePa);
+                _liveGaugeBar[i] = bar;
+                loadMetric = Math.Clamp(bar / 10.0, 0.0, 1.0);
+                opState = nd.UnmetDemandM3s > 1e-6 ? EquipmentOperationalState.Faulted : EquipmentOperationalState.Running;
+
+                if (_dataOverlayMode == HydraulicVisualOverlayMode.Pressure)
+                {
+                    tint = EvaluatePressureHeatColor(bar);
+                }
+                else if (nd.UnmetDemandM3s > 1e-6)
+                {
+                    tint = new Color("#D48A6A");
+                }
+            }
+            else if (bind.HydraulicLinkId is not null && linkMap.TryGetValue((bind.NetworkId, bind.HydraulicLinkId), out HydraulicLinkResult? lk))
+            {
+                _liveFlowM3s[i] = lk.FlowRateM3s;
+                double flowM3h = Math.Abs(UnitConversions.FlowM3sToM3h(lk.FlowRateM3s));
+                loadMetric = Math.Clamp(flowM3h / 120.0, 0.0, 1.0);
+
+                if (lk.Kind == HydraulicLinkKind.Pump && rt is not null && rt.Definition.TryGetLinkIndex(lk.LinkId, out int pIdx))
+                {
+                    bool faulted = rt.PumpFaulted[pIdx] || (rt.PumpRunning[pIdx] && !rt.PumpPowered[pIdx]);
+                    bool running = rt.PumpRunning[pIdx] && rt.PumpPowered[pIdx] && !rt.PumpFaulted[pIdx];
+                    opState = faulted ? EquipmentOperationalState.Faulted : (running ? EquipmentOperationalState.Running : EquipmentOperationalState.Standby);
+                    _livePumpSpeedFactor[i] = running ? rt.PumpRelativeSpeed[pIdx] : 0.0;
+                    UpdateFlowChevronVisual(i, eq, lk.FlowRateM3s);
+
+                    if (_dataOverlayMode == HydraulicVisualOverlayMode.Energy)
+                    {
+                        tint = EvaluateEnergyHeatColor(UnitConversions.WattsToKilowatts(lk.ElectricalPowerW));
+                    }
+                    else if (_dataOverlayMode == HydraulicVisualOverlayMode.Flow)
+                    {
+                        tint = EvaluateFlowHeatColor(flowM3h);
+                    }
+                    else
+                    {
+                        tint = PilotMaterialLibrary.GetOperationalStateTint(opState);
+                    }
+                }
+                else if (lk.Kind == HydraulicLinkKind.Valve && rt is not null && rt.Definition.TryGetLinkIndex(lk.LinkId, out int vIdx))
+                {
+                    double open = rt.ValveOpening[vIdx];
+                    _liveValveOpening[i] = open;
+                    opState = rt.ValveFaultedStuck[vIdx]
+                        ? EquipmentOperationalState.Faulted
+                        : (lk.IsTopologicallyOpen ? EquipmentOperationalState.Running : EquipmentOperationalState.Standby);
+                    UpdateFlowChevronVisual(i, eq, lk.FlowRateM3s);
+
+                    if (_dataOverlayMode == HydraulicVisualOverlayMode.Flow)
+                    {
+                        tint = EvaluateFlowHeatColor(flowM3h);
+                    }
+                    else
+                    {
+                        tint = PilotMaterialLibrary.GetOperationalStateTint(opState);
+                    }
+                }
+            }
+
+            eq.SetOperationalState(opState, loadMetric);
+
+            if (!_lodDebugOverlay && _equipmentMultiMeshLookup.TryGetValue(i, out (MultiMeshSlot Slot, int InstanceIndex) mmRef))
+            {
+                mmRef.Slot.Node.Multimesh.SetInstanceColor(mmRef.InstanceIndex, tint);
+            }
+        }
+
+        sw.Stop();
+        return sw.Elapsed.TotalMilliseconds;
+    }
+
+    private void UpdateTankSightGlassVisual(int eqIndex, EquipmentEntity eq, HydraulicTankResult tk)
+    {
+        if (_worldContainer is null || _manifest is null || _manifest.Equipments.Count > 120) return;
+
+        if (!_tankLevelColumns.TryGetValue(eqIndex, out MeshInstance3D? bar) || !GodotObject.IsInstanceValid(bar))
+        {
+            StandardMaterial3D mat = new()
+            {
+                AlbedoColor = new Color("#3A86A8"),
+                Roughness = 0.25f,
+                Metallic = 0.05f,
+                EmissionEnabled = true,
+                Emission = new Color("#26607A"),
+                EmissionEnergyMultiplier = 0.35f
+            };
+            bar = new MeshInstance3D
+            {
+                Name = $"TankLevelCol_{eq.Id.Value}",
+                Mesh = new CylinderMesh { TopRadius = 0.075f, BottomRadius = 0.075f, Height = 1.0f, RadialSegments = 10 },
+                MaterialOverride = mat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            };
+            _worldContainer.AddChild(bar);
+            _tankLevelColumns[eqIndex] = bar;
+        }
+
+        float maxVisualH = 3.10f;
+        float h = Math.Max(0.06f, (float)tk.FillFraction * maxVisualH);
+        Vec3D worldBase = eq.Transform.TransformLocalPoint(new Vec3D(0.0, 0.55, 1.38));
+        bar.Position = new Vector3((float)worldBase.X, (float)worldBase.Y + h * 0.5f, (float)worldBase.Z);
+        bar.Scale = new Vector3(1.0f, h, 1.0f);
+
+        if (bar.MaterialOverride is StandardMaterial3D sm)
+        {
+            Color c = tk.StepOverflowVolumeM3 > 1e-6
+                ? new Color("#C85A3F")
+                : (tk.FillFraction <= 0.15 ? new Color("#C99738") : new Color("#3A86A8"));
+            sm.AlbedoColor = c;
+            sm.Emission = c * 0.65f;
+        }
+    }
+
+    private void UpdateFlowChevronVisual(int eqIndex, EquipmentEntity eq, double flowM3s)
+    {
+        if (_worldContainer is null || _manifest is null || _manifest.Equipments.Count > 120) return;
+
+        if (!_flowMarkers.TryGetValue(eqIndex, out MeshInstance3D? arrow) || !GodotObject.IsInstanceValid(arrow))
+        {
+            StandardMaterial3D mat = new()
+            {
+                AlbedoColor = new Color("#4FA3C7"),
+                Roughness = 0.35f,
+                EmissionEnabled = true,
+                Emission = new Color("#327894"),
+                EmissionEnergyMultiplier = 0.45f
+            };
+            arrow = new MeshInstance3D
+            {
+                Name = $"FlowDirMarker_{eq.Id.Value}",
+                Mesh = new PrismMesh { Size = new Vector3(0.22f, 0.30f, 0.10f) },
+                MaterialOverride = mat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            };
+            _worldContainer.AddChild(arrow);
+            _flowMarkers[eqIndex] = arrow;
+        }
+
+        double absQ = Math.Abs(flowM3s);
+        arrow.Visible = absQ > 1e-5;
+        if (!arrow.Visible) return;
+
+        Vec3D p = eq.Transform.TransformLocalPoint(new Vec3D(0.0, 1.48, 0.0));
+        float pulse = MathF.Sin(_animTime * 4.5f + eqIndex) * 0.08f;
+        float dirSign = flowM3s >= 0.0 ? 1.0f : -1.0f;
+        arrow.Position = new Vector3((float)p.X + pulse * dirSign, (float)p.Y, (float)p.Z);
+        arrow.RotationDegrees = new Vector3(0.0f, (float)eq.Transform.RotationDeg.Y, dirSign > 0 ? -90.0f : 90.0f);
+    }
+
+    private static Color EvaluateFlowHeatColor(double flowM3h)
+    {
+        float t = Math.Clamp((float)(flowM3h / 120.0), 0.0f, 1.0f);
+        return new Color("#6E7880").Lerp(new Color("#4AA3C4"), t);
+    }
+
+    private static Color EvaluatePressureHeatColor(double bar)
+    {
+        float t = Math.Clamp((float)(bar / 4.5), 0.0f, 1.0f);
+        return t < 0.5f
+            ? new Color("#6B8FA3").Lerp(new Color("#5FA176"), t * 2.0f)
+            : new Color("#5FA176").Lerp(new Color("#C98A42"), (t - 0.5f) * 2.0f);
+    }
+
+    private static Color EvaluateLevelHeatColor(double fillFrac)
+    {
+        float t = Math.Clamp((float)fillFrac, 0.0f, 1.0f);
+        return t < 0.2f
+            ? new Color("#C77054")
+            : (t > 0.9f ? new Color("#C99738") : new Color("#4F8EA8").Lerp(new Color("#5DA377"), t));
+    }
+
+    private static Color EvaluateEnergyHeatColor(double kw)
+    {
+        float t = Math.Clamp((float)(kw / 15.0), 0.0f, 1.0f);
+        return new Color("#6D787E").Lerp(new Color("#D49844"), t);
+    }
+
     public double SyncOperationalStatesToVisuals(IReadOnlyList<int> changedIndices)
     {
         if (_manifest is null || changedIndices.Count == 0) return 0.0;
@@ -400,10 +683,14 @@ public sealed class HybridWorldRenderer
         foreach (KeyValuePair<int, List<Node3D>> kv in _nodeRotors)
         {
             if (kv.Key >= _manifest.Equipments.Count) continue;
-            if (_manifest.Equipments[kv.Key].OperationalState != EquipmentOperationalState.Running) continue;
+            float speedFactor = _physicsVisualMode
+                ? (_livePumpSpeedFactor.TryGetValue(kv.Key, out double sf) ? (float)sf : 0.0f)
+                : (_manifest.Equipments[kv.Key].OperationalState == EquipmentOperationalState.Running ? 1.0f : 0.0f);
+            if (speedFactor <= 0.01f) continue;
+
             foreach (Node3D rotor in kv.Value)
             {
-                if (GodotObject.IsInstanceValid(rotor)) rotor.RotateX(dt * 14.0f);
+                if (GodotObject.IsInstanceValid(rotor)) rotor.RotateX(dt * 14.0f * speedFactor);
             }
         }
 
@@ -411,11 +698,35 @@ public sealed class HybridWorldRenderer
         {
             if (kv.Key >= _manifest.Equipments.Count) continue;
             EquipmentEntity eq = _manifest.Equipments[kv.Key];
-            float target = eq.OperationalState == EquipmentOperationalState.Running ? (float)(eq.DemonstrativeLoadFactor * 1.4 - 0.65) : -0.95f;
-            float osc = eq.OperationalState == EquipmentOperationalState.Running ? MathF.Sin(_animTime * 2.8f + kv.Key) * 0.05f : 0.0f;
+            float target;
+            if (_physicsVisualMode && _liveGaugeBar.TryGetValue(kv.Key, out double bar))
+            {
+                // Real Bourdon 0–10 bar scale mapped across [-1.15, +1.15] rad
+                float norm = Math.Clamp((float)(bar / 10.0), 0.0f, 1.0f);
+                target = -1.15f + norm * 2.30f;
+            }
+            else
+            {
+                float osc = eq.OperationalState == EquipmentOperationalState.Running ? MathF.Sin(_animTime * 2.8f + kv.Key) * 0.05f : 0.0f;
+                target = (eq.OperationalState == EquipmentOperationalState.Running ? (float)(eq.DemonstrativeLoadFactor * 1.4 - 0.65) : -0.95f) + osc;
+            }
+
             foreach (Node3D needle in kv.Value)
             {
-                if (GodotObject.IsInstanceValid(needle)) needle.Rotation = new Vector3(0.0f, 0.0f, target + osc);
+                if (GodotObject.IsInstanceValid(needle)) needle.Rotation = new Vector3(0.0f, 0.0f, target);
+            }
+        }
+
+        if (_physicsVisualMode)
+        {
+            foreach (KeyValuePair<int, List<Node3D>> kv in _nodeHandwheels)
+            {
+                if (!_liveValveOpening.TryGetValue(kv.Key, out double open)) continue;
+                float angle = (float)(open * Math.PI * 2.0);
+                foreach (Node3D hw in kv.Value)
+                {
+                    if (GodotObject.IsInstanceValid(hw)) hw.Rotation = new Vector3(0.0f, angle, 0.0f);
+                }
             }
         }
     }
@@ -648,10 +959,13 @@ public sealed class HybridWorldRenderer
         {
             List<Node3D> rotors = new();
             List<Node3D> needles = new();
+            List<Node3D> wheels = new();
             CollectNamed(node, "PumpShaftRotor", rotors);
             CollectNamed(node, "GaugeNeedle", needles);
+            CollectNamed(node, "ValveHandwheel", wheels);
             if (rotors.Count > 0) _nodeRotors[index] = rotors;
             if (needles.Count > 0) _nodeNeedles[index] = needles;
+            if (wheels.Count > 0) _nodeHandwheels[index] = wheels;
         }
     }
 
@@ -664,6 +978,7 @@ public sealed class HybridWorldRenderer
         }
         _nodeRotors.Remove(index);
         _nodeNeedles.Remove(index);
+        _nodeHandwheels.Remove(index);
     }
 
     private Node3D? InstantiateGlb(string assetKey, EquipmentVisualLod lod, VisualProposal palette, bool lodDebug, string? signOverride)

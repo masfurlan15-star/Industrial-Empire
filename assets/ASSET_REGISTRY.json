@@ -1,8 +1,10 @@
 {
-  "schema_version": "0.2.1-m1.1",
+  "schema_version": "0.3.0-m2",
   "project": "Industrial Empire",
-  "m1_human_pilot_approved": false,
-  "policy_note": "M1.1 Adaptive Industrial Realism (AIR) conceptual hybrid direction approved; concrete M1.1 implementation remains review_status='candidate' until user evaluation.",
+  "m1_human_pilot_approved": true,
+  "human_approval_record": "docs/decisions/M1_1_HUMAN_APPROVAL.md",
+  "human_approval_checkpoint": "v0.2.1-m1.1-candidate (cf442f6)",
+  "policy_note": "M1.1 Adaptive Industrial Realism (AIR) formally approved by founder (DEC-015, 2026-11-27). Historical M1/M1.1 reports and tags preserved untouched.",
   "required_asset_fields": [
     "asset_id",
     "type",
@@ -62,10 +64,10 @@
       "generation_notes": "Downloaded maps: albedo, ao, normal, roughness.",
       "changes": "Unmodified 1K PBR maps; color/roughness calibrated via Godot StandardMaterial3D.",
       "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_concrete_floor/industrial_concrete_floor_albedo.jpg",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "1K PBR set total 1625 KB on disk."
     },
     {
@@ -88,10 +90,10 @@
       "generation_notes": "Downloaded maps: albedo, ao, normal, roughness.",
       "changes": "Unmodified 1K PBR maps; color/roughness calibrated via Godot StandardMaterial3D.",
       "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_concrete_wall/industrial_concrete_wall_albedo.jpg",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "1K PBR set total 3147 KB on disk."
     },
     {
@@ -114,10 +116,10 @@
       "generation_notes": "Downloaded maps: albedo, ao, normal, roughness.",
       "changes": "Unmodified 1K PBR maps; color/roughness calibrated via Godot StandardMaterial3D.",
       "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_steel_plate/industrial_steel_plate_albedo.jpg",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "1K PBR set total 1884 KB on disk."
     },
     {
@@ -140,10 +142,10 @@
       "generation_notes": "Downloaded maps: albedo, ao, normal, roughness.",
       "changes": "Unmodified 1K PBR maps; color/roughness calibrated via Godot StandardMaterial3D.",
       "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_painted_steel_base/industrial_painted_steel_base_albedo.jpg",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "1K PBR set total 1042 KB on disk."
     },
     {
@@ -166,10 +168,10 @@
       "generation_notes": "Downloaded maps: albedo, ao, normal, roughness.",
       "changes": "Unmodified 1K PBR maps; color/roughness calibrated via Godot StandardMaterial3D.",
       "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_yard_asphalt/industrial_yard_asphalt_albedo.jpg",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "1K PBR set total 2977 KB on disk."
     },
     {
@@ -192,10 +194,10 @@
       "generation_notes": "Downloaded maps: albedo, ao, normal, roughness.",
       "changes": "Unmodified 1K PBR maps; color/roughness calibrated via Godot StandardMaterial3D.",
       "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_galvanized_metal/industrial_galvanized_metal_albedo.jpg",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "1K PBR set total 2146 KB on disk."
     },
     {
@@ -218,10 +220,10 @@
       "generation_notes": "Deterministic maps: albedo, normal, roughness.",
       "changes": "Initial M1 candidate generation.",
       "runtime_path": "src/IndustrialEmpire.Game/assets/textures/procedural/industrial_grating_albedo.png",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "Procedural PNG family total 53 KB on disk."
     },
     {
@@ -244,10 +246,10 @@
       "generation_notes": "Deterministic maps: roughness.",
       "changes": "Initial M1 candidate generation.",
       "runtime_path": "src/IndustrialEmpire.Game/assets/textures/procedural/industrial_wear_roughness_mask.png",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "Procedural PNG family total 104 KB on disk."
     },
     {
@@ -270,10 +272,10 @@
       "generation_notes": "Deterministic maps: albedo.",
       "changes": "Initial M1 candidate generation.",
       "runtime_path": "src/IndustrialEmpire.Game/assets/textures/procedural/station_sign_est_vm_01.png",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "Procedural PNG family total 13 KB on disk."
     },
     {
@@ -296,10 +298,10 @@
       "generation_notes": "Deterministic maps: albedo.",
       "changes": "Initial M1 candidate generation.",
       "runtime_path": "src/IndustrialEmpire.Game/assets/textures/procedural/pressure_gauge_dial.png",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "Procedural PNG family total 6 KB on disk."
     },
     {
@@ -322,10 +324,10 @@
       "generation_notes": "Deterministic maps: albedo.",
       "changes": "Initial M1 candidate generation.",
       "runtime_path": "src/IndustrialEmpire.Game/assets/textures/procedural/mcc_hmi_faceplate.png",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_ART_TECHNOLOGY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "Procedural PNG family total 4 KB on disk."
     },
     {
@@ -348,10 +350,10 @@
       "generation_notes": "Profile=technical; objects=TankVertical20m3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/tank_vertical_20m3.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=5376, vertices=7741, glb_kb=288."
     },
     {
@@ -374,10 +376,10 @@
       "generation_notes": "Profile=technical; objects=PumpCentrifugalSkid,PumpShaftRotor; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/pump_centrifugal_skid.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=2552, vertices=3536, glb_kb=140."
     },
     {
@@ -400,10 +402,10 @@
       "generation_notes": "Profile=technical; objects=ValveGateBody,ValveHandwheel; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/valve_gate_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=1400, vertices=2016, glb_kb=80."
     },
     {
@@ -426,10 +428,10 @@
       "generation_notes": "Profile=technical; objects=ValveCheckDN150; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/valve_check_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=1296, vertices=1696, glb_kb=66."
     },
     {
@@ -452,10 +454,10 @@
       "generation_notes": "Profile=technical; objects=PipeSpool_100cm; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/pipe_spool_1m.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=852, vertices=1136, glb_kb=46."
     },
     {
@@ -478,10 +480,10 @@
       "generation_notes": "Profile=technical; objects=PipeSpool_200cm; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/pipe_spool_2m.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=852, vertices=1136, glb_kb=46."
     },
     {
@@ -504,10 +506,10 @@
       "generation_notes": "Profile=technical; objects=PipeElbow90DN150; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/pipe_elbow_90_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=1208, vertices=1290, glb_kb=54."
     },
     {
@@ -530,10 +532,10 @@
       "generation_notes": "Profile=technical; objects=PipeTeeDN150; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/pipe_tee_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=1300, vertices=1728, glb_kb=68."
     },
     {
@@ -556,10 +558,10 @@
       "generation_notes": "Profile=technical; objects=PipeSupportSaddle; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/pipe_support_saddle.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=268, vertices=424, glb_kb=19."
     },
     {
@@ -582,10 +584,10 @@
       "generation_notes": "Profile=technical; objects=GaugeNeedle,InstrumentPressureGauge; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/instrument_pressure_gauge.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=288, vertices=356, glb_kb=19."
     },
     {
@@ -608,10 +610,10 @@
       "generation_notes": "Profile=technical; objects=ElectricalPanelMCC; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/electrical_panel_mcc.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=692, vertices=952, glb_kb=46."
     },
     {
@@ -634,10 +636,10 @@
       "generation_notes": "Profile=technical; objects=CatwalkPlatformModule; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/catwalk_platform_module.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=660, vertices=1320, glb_kb=49."
     },
     {
@@ -660,10 +662,10 @@
       "generation_notes": "Profile=technical; objects=ContainmentBundPad; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/containment_bund_pad.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=380, vertices=480, glb_kb=25."
     },
     {
@@ -686,10 +688,10 @@
       "generation_notes": "Profile=technical; objects=IndustrialSignageStand; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/industrial_signage_stand.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=168, vertices=216, glb_kb=12."
     },
     {
@@ -712,10 +714,10 @@
       "generation_notes": "Profile=technical; objects=YardBollard; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/yard_bollard.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=240, vertices=256, glb_kb=12."
     },
     {
@@ -738,10 +740,10 @@
       "generation_notes": "Profile=technical; objects=YardLightPole; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/yard_light_pole.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=232, vertices=296, glb_kb=16."
     },
     {
@@ -764,10 +766,10 @@
       "generation_notes": "Profile=technical; objects=PerimeterFence3m; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/perimeter_fence_3m.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=264, vertices=528, glb_kb=21."
     },
     {
@@ -790,10 +792,10 @@
       "generation_notes": "Profile=technical; objects=ScaleFigure175cm; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/technical/scale_figure_175cm.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=532, vertices=529, glb_kb=26."
     },
     {
@@ -816,10 +818,10 @@
       "generation_notes": "Profile=diorama; objects=TankVertical20m3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/tank_vertical_20m3.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=2572, vertices=3761, glb_kb=147."
     },
     {
@@ -842,10 +844,10 @@
       "generation_notes": "Profile=diorama; objects=PumpCentrifugalSkid,PumpShaftRotor; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/pump_centrifugal_skid.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=1440, vertices=1912, glb_kb=83."
     },
     {
@@ -868,10 +870,10 @@
       "generation_notes": "Profile=diorama; objects=ValveGateBody,ValveHandwheel; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/valve_gate_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=744, vertices=1008, glb_kb=45."
     },
     {
@@ -894,10 +896,10 @@
       "generation_notes": "Profile=diorama; objects=ValveCheckDN150; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/valve_check_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=520, vertices=568, glb_kb=26."
     },
     {
@@ -920,10 +922,10 @@
       "generation_notes": "Profile=diorama; objects=PipeSpool_100cm; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/pipe_spool_1m.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=308, vertices=336, glb_kb=17."
     },
     {
@@ -946,10 +948,10 @@
       "generation_notes": "Profile=diorama; objects=PipeSpool_200cm; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/pipe_spool_2m.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=308, vertices=336, glb_kb=17."
     },
     {
@@ -972,10 +974,10 @@
       "generation_notes": "Profile=diorama; objects=PipeElbow90DN150; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/pipe_elbow_90_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=432, vertices=384, glb_kb=20."
     },
     {
@@ -998,10 +1000,10 @@
       "generation_notes": "Profile=diorama; objects=PipeTeeDN150; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/pipe_tee_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=484, vertices=528, glb_kb=25."
     },
     {
@@ -1024,10 +1026,10 @@
       "generation_notes": "Profile=diorama; objects=PipeSupportSaddle; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/pipe_support_saddle.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=164, vertices=256, glb_kb=13."
     },
     {
@@ -1050,10 +1052,10 @@
       "generation_notes": "Profile=diorama; objects=GaugeNeedle,InstrumentPressureGauge; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/instrument_pressure_gauge.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=224, vertices=292, glb_kb=17."
     },
     {
@@ -1076,10 +1078,10 @@
       "generation_notes": "Profile=diorama; objects=ElectricalPanelMCC; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/electrical_panel_mcc.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=656, vertices=880, glb_kb=44."
     },
     {
@@ -1102,10 +1104,10 @@
       "generation_notes": "Profile=diorama; objects=CatwalkPlatformModule; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/catwalk_platform_module.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=636, vertices=1272, glb_kb=47."
     },
     {
@@ -1128,10 +1130,10 @@
       "generation_notes": "Profile=diorama; objects=ContainmentBundPad; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/containment_bund_pad.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=332, vertices=384, glb_kb=21."
     },
     {
@@ -1154,10 +1156,10 @@
       "generation_notes": "Profile=diorama; objects=IndustrialSignageStand; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/industrial_signage_stand.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=136, vertices=216, glb_kb=12."
     },
     {
@@ -1180,10 +1182,10 @@
       "generation_notes": "Profile=diorama; objects=YardBollard; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/yard_bollard.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=144, vertices=160, glb_kb=8."
     },
     {
@@ -1206,10 +1208,10 @@
       "generation_notes": "Profile=diorama; objects=YardLightPole; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/yard_light_pole.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=208, vertices=288, glb_kb=16."
     },
     {
@@ -1232,10 +1234,10 @@
       "generation_notes": "Profile=diorama; objects=PerimeterFence3m; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/perimeter_fence_3m.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=192, vertices=384, glb_kb=16."
     },
     {
@@ -1258,10 +1260,10 @@
       "generation_notes": "Profile=diorama; objects=ScaleFigure175cm; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/diorama/scale_figure_175cm.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=532, vertices=529, glb_kb=26."
     },
     {
@@ -1284,10 +1286,10 @@
       "generation_notes": "Profile=lod2; objects=tank_vertical_20m3_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/tank_vertical_20m3.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=408, vertices=637, glb_kb=28."
     },
     {
@@ -1310,10 +1312,10 @@
       "generation_notes": "Profile=lod2; objects=pump_centrifugal_skid_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/pump_centrifugal_skid.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=188, vertices=264, glb_kb=14."
     },
     {
@@ -1336,10 +1338,10 @@
       "generation_notes": "Profile=lod2; objects=valve_gate_dn150_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/valve_gate_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=60, vertices=108, glb_kb=6."
     },
     {
@@ -1362,10 +1364,10 @@
       "generation_notes": "Profile=lod2; objects=valve_check_dn150_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/valve_check_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=12, vertices=24, glb_kb=2."
     },
     {
@@ -1388,10 +1390,10 @@
       "generation_notes": "Profile=lod2; objects=pipe_spool_1m_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/pipe_spool_1m.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=84, vertices=144, glb_kb=7."
     },
     {
@@ -1414,10 +1416,10 @@
       "generation_notes": "Profile=lod2; objects=pipe_spool_2m_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/pipe_spool_2m.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=84, vertices=144, glb_kb=7."
     },
     {
@@ -1440,10 +1442,10 @@
       "generation_notes": "Profile=lod2; objects=pipe_elbow_90_dn150_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/pipe_elbow_90_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=64, vertices=80, glb_kb=4."
     },
     {
@@ -1466,10 +1468,10 @@
       "generation_notes": "Profile=lod2; objects=pipe_tee_dn150_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/pipe_tee_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=56, vertices=96, glb_kb=4."
     },
     {
@@ -1492,10 +1494,10 @@
       "generation_notes": "Profile=lod2; objects=pipe_support_saddle_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/pipe_support_saddle.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=24, vertices=48, glb_kb=3."
     },
     {
@@ -1518,10 +1520,10 @@
       "generation_notes": "Profile=lod2; objects=instrument_pressure_gauge_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/instrument_pressure_gauge.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=48, vertices=84, glb_kb=5."
     },
     {
@@ -1544,10 +1546,10 @@
       "generation_notes": "Profile=lod2; objects=electrical_panel_mcc_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/electrical_panel_mcc.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=48, vertices=96, glb_kb=6."
     },
     {
@@ -1570,10 +1572,10 @@
       "generation_notes": "Profile=lod2; objects=catwalk_platform_module_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/catwalk_platform_module.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=180, vertices=360, glb_kb=16."
     },
     {
@@ -1596,10 +1598,10 @@
       "generation_notes": "Profile=lod2; objects=containment_bund_pad_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/containment_bund_pad.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=60, vertices=120, glb_kb=6."
     },
     {
@@ -1622,10 +1624,10 @@
       "generation_notes": "Profile=lod2; objects=industrial_signage_stand_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/industrial_signage_stand.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=36, vertices=72, glb_kb=4."
     },
     {
@@ -1648,10 +1650,10 @@
       "generation_notes": "Profile=lod2; objects=yard_bollard_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/yard_bollard.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=20, vertices=36, glb_kb=2."
     },
     {
@@ -1674,10 +1676,10 @@
       "generation_notes": "Profile=lod2; objects=yard_light_pole_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/yard_light_pole.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=32, vertices=60, glb_kb=4."
     },
     {
@@ -1700,10 +1702,10 @@
       "generation_notes": "Profile=lod2; objects=perimeter_fence_3m_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/perimeter_fence_3m.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=24, vertices=48, glb_kb=3."
     },
     {
@@ -1726,10 +1728,10 @@
       "generation_notes": "Profile=lod2; objects=scale_figure_175cm_lod2; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod2/scale_figure_175cm.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=24, vertices=48, glb_kb=3."
     },
     {
@@ -1752,10 +1754,10 @@
       "generation_notes": "Profile=lod3; objects=tank_vertical_20m3_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/tank_vertical_20m3.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=152, vertices=257, glb_kb=12."
     },
     {
@@ -1778,10 +1780,10 @@
       "generation_notes": "Profile=lod3; objects=pump_centrifugal_skid_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/pump_centrifugal_skid.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=72, vertices=132, glb_kb=8."
     },
     {
@@ -1804,10 +1806,10 @@
       "generation_notes": "Profile=lod3; objects=valve_gate_dn150_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/valve_gate_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=32, vertices=60, glb_kb=4."
     },
     {
@@ -1830,10 +1832,10 @@
       "generation_notes": "Profile=lod3; objects=valve_check_dn150_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/valve_check_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=12, vertices=24, glb_kb=2."
     },
     {
@@ -1856,10 +1858,10 @@
       "generation_notes": "Profile=lod3; objects=pipe_spool_1m_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/pipe_spool_1m.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=20, vertices=36, glb_kb=2."
     },
     {
@@ -1882,10 +1884,10 @@
       "generation_notes": "Profile=lod3; objects=pipe_spool_2m_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/pipe_spool_2m.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=20, vertices=36, glb_kb=2."
     },
     {
@@ -1908,10 +1910,10 @@
       "generation_notes": "Profile=lod3; objects=pipe_elbow_90_dn150_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/pipe_elbow_90_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=12, vertices=24, glb_kb=2."
     },
     {
@@ -1934,10 +1936,10 @@
       "generation_notes": "Profile=lod3; objects=pipe_tee_dn150_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/pipe_tee_dn150.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=56, vertices=96, glb_kb=4."
     },
     {
@@ -1960,10 +1962,10 @@
       "generation_notes": "Profile=lod3; objects=pipe_support_saddle_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/pipe_support_saddle.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=24, vertices=48, glb_kb=3."
     },
     {
@@ -1986,10 +1988,10 @@
       "generation_notes": "Profile=lod3; objects=instrument_pressure_gauge_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/instrument_pressure_gauge.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=20, vertices=36, glb_kb=2."
     },
     {
@@ -2012,10 +2014,10 @@
       "generation_notes": "Profile=lod3; objects=electrical_panel_mcc_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/electrical_panel_mcc.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=36, vertices=72, glb_kb=5."
     },
     {
@@ -2038,10 +2040,10 @@
       "generation_notes": "Profile=lod3; objects=catwalk_platform_module_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/catwalk_platform_module.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=108, vertices=216, glb_kb=11."
     },
     {
@@ -2064,10 +2066,10 @@
       "generation_notes": "Profile=lod3; objects=containment_bund_pad_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/containment_bund_pad.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=12, vertices=24, glb_kb=1."
     },
     {
@@ -2090,10 +2092,10 @@
       "generation_notes": "Profile=lod3; objects=industrial_signage_stand_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/industrial_signage_stand.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=12, vertices=24, glb_kb=2."
     },
     {
@@ -2116,10 +2118,10 @@
       "generation_notes": "Profile=lod3; objects=yard_bollard_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/yard_bollard.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=20, vertices=36, glb_kb=2."
     },
     {
@@ -2142,10 +2144,10 @@
       "generation_notes": "Profile=lod3; objects=yard_light_pole_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/yard_light_pole.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=32, vertices=60, glb_kb=4."
     },
     {
@@ -2168,10 +2170,10 @@
       "generation_notes": "Profile=lod3; objects=perimeter_fence_3m_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/perimeter_fence_3m.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=24, vertices=48, glb_kb=3."
     },
     {
@@ -2194,10 +2196,10 @@
       "generation_notes": "Profile=lod3; objects=scale_figure_175cm_lod3; materials=14.",
       "changes": "Procedural modular kit export (meters, Y-up GLB; M1 technical/diorama + M1.1 lod2/lod3 proxies).",
       "runtime_path": "src/IndustrialEmpire.Game/assets/models/pilot_station/lod3/scale_figure_175cm.glb",
-      "review_status": "candidate",
-      "reviewer": "",
-      "review_date": "",
-      "qa_evidence": "reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
+      "review_status": "approved",
+      "reviewer": "Project Founder (Human Approval \u2014 DEC-015)",
+      "review_date": "2026-11-27",
+      "qa_evidence": "docs/decisions/M1_1_HUMAN_APPROVAL.md; reports/M1_1_HYBRID_SCALABILITY_REPORT.md",
       "performance_notes": "triangles=24, vertices=48, glb_kb=3."
     }
   ]

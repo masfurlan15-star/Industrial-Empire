@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.0-m2] - 2026-11-27 — M2 Industrial Simulation Core (Hydraulic Engine + AIR Live Integration)
+
+### Added
+- **Formal Human Approval Governance (`DEC-015`):** Created `docs/decisions/M1_1_HUMAN_APPROVAL.md` tied to preserved checkpoint `v0.2.1-m1.1-candidate` (`cf442f6`); updated `assets/ASSET_REGISTRY.json` to `schema_version = 0.3.0-m2` with `m1_human_pilot_approved = true` (`83` approved assets with explicit reviewer/date metadata) while keeping all historical M1/M1.1 tags, backups, and reports untouched.
+- **Pure `.NET 8` Hydraulic Simulation Core (`src/IndustrialEmpire.Core/Hydraulics/`):**
+  - `PhysicalUnits.cs`: Strict SI internal math (`m`, `m³`, `m³/s`, `Pa`, `kg`, `s`, `W`, `J`), explicit engineering conversions, separation of hydraulic head / gauge pressure / absolute pressure, and non-finite/bounds validation.
+  - `HydraulicModel.cs`: Graph-oriented immutable specs (`TankSpec`, `ReservoirSpec`, `ConsumerSpec`, `PipeSpec`, `PumpCurveSpec` with affinity laws & shutoff electrical power, `ValveSpec`, `InstrumentSpec`), topology validator, deterministic commands, results, alarms, and `IProcessSignalSource` prepared for M4 PLC.
+  - `SparseLdltSolver.cs`: Zero-dense-matrix sparse Symmetric Positive-Definite direct solver combining Reverse Cuthill-McKee (RCM) fill-reducing ordering and Davis symbolic/numeric `LDL^T` factorization with cached sparsity patterns.
+  - `GlobalGradientHydraulicSolver.cs`: Todini-Pilati Global Gradient Algorithm (GGA) with Hagen-Poiseuille + Churchill (1977) all-regime Darcy-Weisbach friction, Wagner (1988) Pressure-Driven Analysis (PDA) with band-crossing safeguard (`OL-011`), connected-component decomposition, and topological handling of closed valves, offline pumps, check valves, and empty/full tank directions.
+  - `HydraulicSimulationEngine.cs`: FPS-independent fixed-tick multi-network time engine (`AdvanceFrame` accumulator, pause, single-step, speed multipliers), deterministic command queue, exact event-driven tank boundary sub-stepping (zero silent volume clamps, explicit overflow accounting), permanent local+global mass/energy audit, rollback-on-convergence-failure safety, and canonical SHA-256 digest.
+- **Validation Scenarios `H01`–`H12`, Multi-Facility Complexes & Persistence (`src/IndustrialEmpire.Application/Hydraulics/`):**
+  - `HydraulicScenarioLibrary.cs`: All 12 progressive validation scenarios (`H01`–`H12`), live-physics AIR graphical complexes (`Live S1/S2/S3`), invalid topology fixture, and headless scalability generator (`25`–`2,500` eq in both independent and single-coupled looped plant modes).
+  - `HydraulicJsonStateStore.cs`: Versioned experimental JSON persistence (`0.2.0-m2-experimental`) with atomic temp-file + `.bak` rotation, warm-start persistence for bit-identical post-load continuation (`OL-010`), and verified read compatibility with legacy M0 (`0.1.0-m0-experimental`) snapshots.
+- **Expanded SimulationLab CLI & Independent Mathematical Cross-Check (`tools/simulation_lab/`):**
+  - Extended `IndustrialEmpire.SimulationLab` with `--m2-scenario`, `--m2-bench`, `--m2-dt`, `--m2-ticks`, `--m2-equipments`, `--m2-topology`, `--m2-command-every`, `--csv-out`, and `--m2-compare` (preserving 100% M0 CLI behavior).
+  - Added independent pure-Python implicit Colebrook-White reference solver (`independent_hydraulic_reference.py`) confirming `< 0.8%` agreement on `H03`, `H04`, `H05`, and `H07`.
+- **Live AIR Visual Integration & Localized Operational HUD (`src/IndustrialEmpire.Game/`):**
+  - Updated `HybridWorldRenderer.cs`, `PilotUiController.cs`, `PilotLocalization.cs`, and `Main.cs` to drive live tank sight-glass levels, pump shaft speeds, valve handwheels, Bourdon gauge needles, directional flow chevrons, and optional `Flow`/`Pressure`/`Level`/`Energy` overlays directly from ISC results while preserving M1.1 visual demo modes clearly separated.
+  - Added `--m2-capture` (`8` real `1600×900` PNGs in `reports/visual_qa_m2/`) and `--m2-bench` (`6` integrated Godot+ISC runs confirming zero FPS regression up to `500` live equipments).
+- **Tests, Verification, Docs, Skills & Report:** Added `HydraulicCoreTests.cs` (`8` unit tests) and `M2HydraulicScenariosTests.cs` (`25` integration test cases -> **`56/56` xUnit tests PASS**), `verify-m2.ps1`, `run-m2-integrated-benchmarks.ps1`, `HYDRAULIC_SIMULATION_MATH.md`, `ADR-005`, `OL-010`/`OL-011`, `.agents/skills/hydraulic-simulation-qa/SKILL.md`, and `reports/M2_INDUSTRIAL_SIMULATION_REPORT.md`.
+
 ## [0.2.1-m1.1] - 2026-11-27 — M1.1 Hybrid Art & Scalability (Adaptive Industrial Realism — Candidate for Human Approval)
 
 ### Added

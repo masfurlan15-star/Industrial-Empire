@@ -1,4 +1,4 @@
-# Setup & Reproducible Commands — Industrial Empire (M0–M1.1 `0.2.1`)
+# Setup & Reproducible Commands — Industrial Empire (M0–M2 `0.3.0`)
 
 ## Verified Reference Environment
 - **OS:** Windows 11 Pro 64-bit (`10.0.26300`)
@@ -17,51 +17,46 @@
 | Godot 4 .NET (Mono) | `4.7.2-stable` (`4.7.2.stable.mono.official.ed1daf0bf`) | Portable isolated install in `.tools/godot-dotnet/Godot_v4.7.2-stable_mono_win64/` (gitignored) |
 | Blender LTS (Portable) | `4.5.9 LTS` (build `2026-04-21`) | Portable isolated install in `.tools/blender/blender-4.5.9-windows-x64/` (gitignored) |
 
-## How to Launch & Test Interactively (M1.1 AIR Hybrid & S1–S5 Scalability)
+## How to Launch & Test Interactively (M2 Live Hydraulics + Approved AIR `0.3.0`)
 Run from the workspace root (`Industrial Empire`):
 
 ```powershell
-# Launch M1.1 Hybrid AIR Pilot & Scalability Viewer (Forward+ default, 1600x900)
+# Launch Industrial Empire M2 Live ISC Hydraulics + AIR (Forward+ default, 1600x900)
 .tools\godot-dotnet\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe --path src\IndustrialEmpire.Game
 
-# Optional: launch with OpenGL Compatibility fallback renderer
+# Optional: launch with OpenGL Compatibility legacy low-VRAM fallback renderer
 .tools\godot-dotnet\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe --path src\IndustrialEmpire.Game --rendering-method gl_compatibility
 ```
 
 ### Interactive Controls
-- **Orbit Camera:** Hold Right Mouse Button + drag
-- **Pan Camera:** Middle Mouse Button + drag, or `W/A/S/D` / Arrow keys
-- **Zoom:** Mouse Wheel (smooth adaptive range up to `240 m` for large complexes)
-- **Select Equipment:** Left Click on any identifiable equipment (across all scenarios up to `S5 = 2,500` equipments; promotes selected equipment to higher LOD)
-- **Switch Scenario:** Top bar buttons (`M1`, `S1`, `S2`, `S3`, `S4`, `S5`)
-- **Switch Render Mode / Proposal:** UI buttons or keys `1` (`AIR Hybrid` default), `2` (`AIR LOD Nodes`), `3` (`Technical Isolated`), `4` (`Diorama Isolated`)
-- **Graphics Quality:** UI buttons or `F1` (Low) / `F2` (Medium) / `F3` (High)
-- **Navigation & Diagnostics:** Sector `Prev / Next` buttons, Quick Camera views (`Overview`, `Close-up`, `Pump`, `Panel`), `Diagnostics` drawer (LOD 0–3 counts, `LOD Overlay` toggle, `Simultaneous State Updates` stress toggle, LOD eval / State sync ms)
-- **Other Shortcuts:** `H` toggle HUD, `R` reset isometric camera, `Space` toggle demonstrative operational animation, UI top-right button switches `PT-BR / EN`
+- **Execution Mode:** Top-left buttons switch between **Física Real (M2 ISC)** (default: `H01`–`H12`, `Live S1/S2/S3`) and **Demo Visual (M1.1)** (`M1`, `S1`–`S5` demonstrative LOD/state stress).
+- **Time Engine (FPS-Independent):** `Play/Pause` (`Space`), `+1 Tick`, `1×`/`2×`/`5×`/`10×`, `Reset`, `Save`, `Load`.
+- **Operational Controls:** Pump Start/Stop, Electrical Power ON/OFF, Pump Speed (`25–120%`), Valve Opening (`0–100%`), Process Demand (`m³/h`), Inject/Clear Demonstrative Fault.
+- **Physical Data Overlays:** `AIR Natural`, `Flow`, `Pressure`, `Level`, `Energy`.
+- **Camera & Inspection:** RMB orbit, MMB / `WASD` pan, Wheel zoom, Left Click selects any equipment (inspects real pressure, flow, level, pump power & alarms), `F1`/`F2`/`F3` graphics presets, `D` Diagnostics drawer, `H` hide HUD, `R` reset camera, top-right button switches `PT-BR / EN`.
 
-## Reproducible Verification, Asset & Benchmark Commands (PowerShell)
+## Reproducible Verification, SimulationLab & Benchmark Commands (PowerShell)
 ```powershell
-# Full M0 + M1 + M1.1 verification pipeline (includes M0/M1 regressions, 23 xUnit tests, registry, tag/backup preservation)
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/verify-m1.1.ps1
+# Full M0 + M1 + M1.1 + M2 verification pipeline (56 xUnit tests, Colebrook-White ref, H01-H12, artifacts)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/verify-m2.ps1
 
-# Regenerate M1 36 modular GLBs & 18 .blend sources (only if needed)
-.tools\blender\blender-4.5.9-windows-x64\blender.exe --background --python art-source/procedural/build_station_kit.py -- --profiles technical diorama
+# Run headless SimulationLab M2 validation (H01-H12 + save/load round-trip)
+dotnet run --project tools/simulation_lab/IndustrialEmpire.SimulationLab -c Release -- --m2-scenario ALL --m2-ticks 60 --roundtrip-check --out reports/benchmarks_m2/m2_h01_h12_validation.json --csv-out reports/benchmarks_m2/m2_h01_h12_validation.csv
 
-# Regenerate M1.1 36 lightweight LOD2/LOD3 proxy GLBs (does not touch M1 GLBs or .blend files)
-.tools\blender\blender-4.5.9-windows-x64\blender.exe --background --python art-source/procedural/build_lod_proxies.py
-python tools/asset_pipeline/update_asset_registry.py
-python tools/asset_pipeline/validate_registry.py assets/ASSET_REGISTRY.json
+# Run progressive headless M2 hydraulic benchmarks (25..2,500 eq, Independent & Coupled networks)
+dotnet run --project tools/simulation_lab/IndustrialEmpire.SimulationLab -c Release -- --m2-bench --m2-ticks 240 --out reports/benchmarks_m2/m2_headless_benchmarks.json --csv-out reports/benchmarks_m2/m2_headless_benchmarks.csv
 
-# Capture real M1.1 Visual QA screenshots (13 PNGs) & 120-frame scale-navigation flyover
-.tools\godot-dotnet\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe --path src\IndustrialEmpire.Game --rendering-method forward_plus --resolution 1600x900 -- --m11-capture
-.tools\godot-dotnet\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe --path src\IndustrialEmpire.Game --rendering-method forward_plus --resolution 1280x720 -- --m11-flyover-frames
+# Run independent Python Colebrook-White mathematical cross-check
+python tools/simulation_lab/independent_hydraulic_reference.py reports/benchmarks_m2/independent_reference.json
 
-# Run full M1.1 progressive scalability benchmark suite (22 runs) & aggregate report
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/run-m1.1-benchmarks.ps1
-python tools/asset_pipeline/aggregate_m11_benchmarks.py
+# Capture real M2 Godot Visual QA PNGs (8 screenshots in reports/visual_qa_m2/)
+.tools\godot-dotnet\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe --path src\IndustrialEmpire.Game --rendering-method forward_plus --resolution 1600x900 -- --m2-capture
+
+# Run integrated Godot + Live ISC graphical benchmarks (H04, H12, Live S1/S2/S3)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/run-m2-integrated-benchmarks.ps1
 
 # Create clean restorable milestone backup archive (excludes .tools, .godot, bin, obj, backups)
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/create-m1-backup.ps1 -TagName M1_1_0.2.1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/automation/create-m1-backup.ps1 -TagName M2_0.3.0
 ```
 
 ## Deferred Items (Not Installed Automatically)
