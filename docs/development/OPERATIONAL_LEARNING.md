@@ -45,3 +45,36 @@ Evidence-based engineering lessons derived strictly from real failures, proven r
 - **Fix Applied:** Scoped `$ErrorActionPreference = 'Continue'` around native `Godot` invocations in `tools/automation/smoke-godot.ps1` and explicitly enforced `$LASTEXITCODE -ne 0` plus explicit `GODOT_SMOKE_STATUS=PASS` stdout verification.
 - **Prevention Mechanism:** `tools/automation/smoke-godot.ps1` and `tools/automation/verify-m0.ps1`.
 - **Reusable Rule:** In Windows PowerShell 5.1 wrappers around native CLI engines (Godot, Blender, FFmpeg), capture `2>&1` under `$ErrorActionPreference = 'Continue'` and always gate pass/fail strictly on `$LASTEXITCODE` and explicit structured output tokens.
+
+---
+
+## OL-005 — Godot Mobile renderer rejects SSAO and `ProjectSettings` ignores CLI `--rendering-method`
+- **Date:** 2026-11-27
+- **Milestone:** M1 Art & Technology Pilot
+- **Symptom:** Launching Godot with `--rendering-method mobile` logged `WARNING: Screen-space ambient occlusion (SSAO) is only available when using the Forward+ or Compatibility renderers`, while the HUD reported `forward_plus` from `ProjectSettings.GetSetting("rendering/renderer/rendering_method")`.
+- **Verified Root Cause:** `ProjectSettings` reflects the static `project.godot` file rather than the runtime renderer selected via CLI; meanwhile Godot's `mobile` renderer does not support SSAO.
+- **Fix Applied:** Replaced static setting reads with `RenderingServer.GetCurrentRenderingMethod()` in `src/IndustrialEmpire.Game/scripts/Main.cs` and guarded `env.SsaoEnabled` so SSAO only enables on renderers that support it.
+- **Prevention Mechanism:** `Main.GetActiveRendererName()` and `Main.ApplyGraphicsPreset()` in `src/IndustrialEmpire.Game/scripts/Main.cs`.
+- **Reusable Rule:** Always query `RenderingServer.GetCurrentRenderingMethod()` for runtime renderer telemetry and feature gating (SSAO/SSR/volumetrics).
+
+---
+
+## OL-006 — Multiplying dark PBR albedo scans by dark `AlbedoColor` crushes industrial metals to near-black
+- **Date:** 2026-11-27
+- **Milestone:** M1 Art & Technology Pilot
+- **Symptom:** In Pass 1 Visual QA captures (`proposal_a_isometric.png`), painted steel tanks, pump casings, and structural steel rendered nearly pitch-black despite proper daylight illumination.
+- **Verified Root Cause:** Poly Haven CC0 scans (`blue_metal_plate`, `metal_plate_02`, `corrugated_iron_02`) already carry realistic medium-dark albedo values. Multiplying them in linear space by dark `AlbedoColor` tints (`#476E82`, `#3A4146`) double-darkened surfaces (`~0.15 × 0.15 ≈ 0.02`).
+- **Fix Applied:** Calibrated `AlbedoColor` on textured materials in `src/IndustrialEmpire.Game/scripts/PilotMaterialLibrary.cs` to bright neutral calibration multipliers (`#BFD6E6`, `#A8B2B8`, `#DCE2E5`), verified visually in Pass 2 captures.
+- **Prevention Mechanism:** Documented in `docs/art/MATERIAL_LIBRARY.md`, `docs/art/VISUAL_QA.md`, and `.agents/skills/visual-qa-and-benchmark/SKILL.md`.
+- **Reusable Rule:** Whenever a `StandardMaterial3D` uses a photographic `AlbedoTexture`, calibrate `AlbedoColor` near white/bright-neutral rather than multiplying by a second dark base color, and always inspect real in-engine captures.
+
+---
+
+## OL-007 — Triplanar PBR + 4096 Shadow Atlas + MSAA 2× bottlenecks integrated Intel Iris Xe memory bandwidth
+- **Date:** 2026-11-27
+- **Milestone:** M1 Art & Technology Pilot
+- **Symptom:** Initial sustained benchmarks on Intel Iris Xe Graphics (`mobile` renderer, Medium) plateaued at `22.9 FPS` (`1280×720`), `18.8 FPS` (`1600×900`), and `16.5 FPS` (`1920×1080`) despite only ~51 draw calls and ~29k triangles.
+- **Verified Root Cause:** Enabling `Uv1Triplanar = true` on 6 four-map PBR materials tripled fragment texture sampling (`12` fetches/pixel instead of `4`), compounded by Godot's default `4096×4096` directional shadow atlas and `MSAA 2×` on Medium over shared LPDDR4X memory bandwidth. Furthermore, real hardware measurements proved `forward_plus` outperforms `mobile` on Intel Iris Xe Windows Vulkan (`45.7` vs `33.6 FPS` at 720p) thanks to desktop depth pre-pass overdraw culling.
+- **Fix Applied:** Disabled redundant triplanar sampling in `PilotMaterialLibrary.cs` (relying on Blender's authored `apply_box_uv` coordinates), configured `directional_shadow/size = 2048` in `project.godot`, switched Medium AA to `FXAA`, and adopted `forward_plus` as primary PC renderer (`ADR-003`).
+- **Prevention Mechanism:** Before/after benchmark JSON archives (`reports/benchmarks/pre_optimization/` vs `reports/benchmarks/raw/`) and `tools/automation/run-m1-benchmarks.ps1`.
+- **Reusable Rule:** Never enable triplanar mapping on procedural meshes that already carry clean authored UVs, keep shadow atlas at `2048` for mid-tier presets, reserve `SSAO + MSAA` for discrete GPU `High` presets, and always choose renderers from real hardware measurements rather than assumptions.

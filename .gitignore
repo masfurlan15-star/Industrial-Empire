@@ -28,8 +28,9 @@ mono_crash.*.json
 *.translation
 export_presets.cfg
 
-# Builds, releases, personal saves, temp files
+# Builds, releases, backups, personal saves, temp files
 builds/
+backups/
 *.pck
 *.exe
 *.dll

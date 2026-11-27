@@ -10,16 +10,24 @@ config_version=5
 
 [application]
 
-config/name="Industrial Empire (M0 Foundation)"
-config/description="M0 Technical Foundation — Godot 4.7.2 .NET integration smoke against Industrial Simulation Core."
+config/name="Industrial Empire — M1 Art & Technology Pilot (v0.2.0)"
+config/description="M1 Art & Technology Pilot (v0.2.0 Candidate) — Two comparable industrial visual proposals on Godot 4.7.2 .NET + Industrial Simulation Core."
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
 [display]
 
-window/size/viewport_width=1280
-window/size/viewport_height=720
+window/size/viewport_width=1600
+window/size/viewport_height=900
 
 [dotnet]
 
 project/assembly_name="IndustrialEmpire.Game"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=2

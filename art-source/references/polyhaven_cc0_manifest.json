@@ -1,0 +1,248 @@
+[
+  {
+    "asset_id": "tex.cc0.ph.industrial_concrete_floor",
+    "polyhaven_id": "concrete_floor_02",
+    "local_name": "industrial_concrete_floor",
+    "creator": "Rob Tuytel",
+    "source_url": "https://polyhaven.com/a/concrete_floor_02",
+    "license_id": "CC0-1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved_at": "2026-11-27T11:21:39Z",
+    "combined_sha256": "88c1eb37ca1c3326e6546c5e8f654affe66d5e8e35169810faea832ac6161b8b",
+    "maps": {
+      "albedo": {
+        "polyhaven_map": "Diffuse",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_02/concrete_floor_02_diff_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_concrete_floor/industrial_concrete_floor_albedo.jpg",
+        "sha256": "6db84a6d87dc50508b9d134d6fbd2b7e876b8081a5f43a118a249ca18de73af5",
+        "size_bytes": 776097
+      },
+      "normal": {
+        "polyhaven_map": "nor_gl",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_02/concrete_floor_02_nor_gl_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_concrete_floor/industrial_concrete_floor_normal.jpg",
+        "sha256": "fcda391b57a816d646ae15544688be53790478da5cd48dbe514b3c6901415e61",
+        "size_bytes": 192757
+      },
+      "roughness": {
+        "polyhaven_map": "Rough",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_02/concrete_floor_02_rough_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_concrete_floor/industrial_concrete_floor_roughness.jpg",
+        "sha256": "c7f026a611b7859903c61ec7fd4574944157223e9e7796413dd6e2a66eaeac7a",
+        "size_bytes": 318550
+      },
+      "ao": {
+        "polyhaven_map": "AO",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_02/concrete_floor_02_ao_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_concrete_floor/industrial_concrete_floor_ao.jpg",
+        "sha256": "93bcfcebe7adcca531d0dfdc69f08e6b26b3005f15ce7879d099289233b0ace6",
+        "size_bytes": 376977
+      }
+    }
+  },
+  {
+    "asset_id": "tex.cc0.ph.industrial_concrete_wall",
+    "polyhaven_id": "concrete_wall_006",
+    "local_name": "industrial_concrete_wall",
+    "creator": "Dario Barresi, Charlotte Baglioni",
+    "source_url": "https://polyhaven.com/a/concrete_wall_006",
+    "license_id": "CC0-1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved_at": "2026-11-27T11:21:39Z",
+    "combined_sha256": "fa56c978c0234aceaf67c898262b5f14b39c87e20e79567c3c5229a7cafdb961",
+    "maps": {
+      "albedo": {
+        "polyhaven_map": "Diffuse",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_diff_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_concrete_wall/industrial_concrete_wall_albedo.jpg",
+        "sha256": "fea247dd085cd05d8deb335234c834764d622029da351f8bcc8913935316bacd",
+        "size_bytes": 769415
+      },
+      "normal": {
+        "polyhaven_map": "nor_gl",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_nor_gl_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_concrete_wall/industrial_concrete_wall_normal.jpg",
+        "sha256": "4ff16bb96fc2df3ef71d22007151aff1d8bf7cb10a493d3f8e973213a99dd428",
+        "size_bytes": 1195078
+      },
+      "roughness": {
+        "polyhaven_map": "Rough",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_rough_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_concrete_wall/industrial_concrete_wall_roughness.jpg",
+        "sha256": "ceee98c940b8f1e49169af880497aa60eaae5de0ac5b3603aa753b76f687c455",
+        "size_bytes": 255004
+      },
+      "ao": {
+        "polyhaven_map": "AO",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_ao_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_concrete_wall/industrial_concrete_wall_ao.jpg",
+        "sha256": "269844153ed757236f03629c9568f5ab816c7d6c502bcb7ccf8fe610d1a70e9e",
+        "size_bytes": 1003879
+      }
+    }
+  },
+  {
+    "asset_id": "tex.cc0.ph.industrial_steel_plate",
+    "polyhaven_id": "metal_plate_02",
+    "local_name": "industrial_steel_plate",
+    "creator": "Rob Tuytel",
+    "source_url": "https://polyhaven.com/a/metal_plate_02",
+    "license_id": "CC0-1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved_at": "2026-11-27T11:21:39Z",
+    "combined_sha256": "59ca3840a7e1cf57fca6abd963fb3ecd5b46fd5c4c68225facd55dcc831dbdab",
+    "maps": {
+      "albedo": {
+        "polyhaven_map": "Diffuse",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_diff_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_steel_plate/industrial_steel_plate_albedo.jpg",
+        "sha256": "6e80877d0e9d5973d96298c6091df7ace906b0a6760afc4f3592e4855f3f1d4c",
+        "size_bytes": 625917
+      },
+      "normal": {
+        "polyhaven_map": "nor_gl",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_nor_gl_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_steel_plate/industrial_steel_plate_normal.jpg",
+        "sha256": "58736fbb8aa4fc6690cf8152b174db65caf22a766375b625fb0087e1bc955bc7",
+        "size_bytes": 183264
+      },
+      "roughness": {
+        "polyhaven_map": "Rough",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_rough_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_steel_plate/industrial_steel_plate_roughness.jpg",
+        "sha256": "73a6bd6393f6de7be42058584c2d382f2a3e9148ceabc2d02e748e2c860e74d1",
+        "size_bytes": 911772
+      },
+      "ao": {
+        "polyhaven_map": "AO",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_ao_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_steel_plate/industrial_steel_plate_ao.jpg",
+        "sha256": "031142984b8deb259203d1998e737de37ee571833ae80e5c05e0add3c5b2b86e",
+        "size_bytes": 208277
+      }
+    }
+  },
+  {
+    "asset_id": "tex.cc0.ph.industrial_painted_steel_base",
+    "polyhaven_id": "blue_metal_plate",
+    "local_name": "industrial_painted_steel_base",
+    "creator": "Rob Tuytel",
+    "source_url": "https://polyhaven.com/a/blue_metal_plate",
+    "license_id": "CC0-1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved_at": "2026-11-27T11:21:39Z",
+    "combined_sha256": "69a15d4f742595c960c19d063d9f0a69e4aa8657ca35a0bdefbfb77df31fb644",
+    "maps": {
+      "albedo": {
+        "polyhaven_map": "Diffuse",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_diff_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_painted_steel_base/industrial_painted_steel_base_albedo.jpg",
+        "sha256": "a0162bffce47d4a35613a12af22571b28c18412dc5805cbb69eac343554ef750",
+        "size_bytes": 395923
+      },
+      "normal": {
+        "polyhaven_map": "nor_gl",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_nor_gl_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_painted_steel_base/industrial_painted_steel_base_normal.jpg",
+        "sha256": "970f0273c9e2e3b4fc8338bfd58a28c413b70ac4d1734d9dc8a136724bde56e6",
+        "size_bytes": 238025
+      },
+      "roughness": {
+        "polyhaven_map": "Rough",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_rough_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_painted_steel_base/industrial_painted_steel_base_roughness.jpg",
+        "sha256": "37168cf57144db28dd0743dab47fbebc09147fac919d5e2b5610b069c0b13a46",
+        "size_bytes": 402450
+      },
+      "ao": {
+        "polyhaven_map": "AO",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_ao_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_painted_steel_base/industrial_painted_steel_base_ao.jpg",
+        "sha256": "453e4eb26a20b185ada77b9719037fd6e5f3fc81766cf439c785e6a17f594d7b",
+        "size_bytes": 30648
+      }
+    }
+  },
+  {
+    "asset_id": "tex.cc0.ph.industrial_yard_asphalt",
+    "polyhaven_id": "asphalt_02",
+    "local_name": "industrial_yard_asphalt",
+    "creator": "Rob Tuytel",
+    "source_url": "https://polyhaven.com/a/asphalt_02",
+    "license_id": "CC0-1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved_at": "2026-11-27T11:21:39Z",
+    "combined_sha256": "c4e10916b2ccfe520fbed2c0c1d1b6142a4831babd68ee8a25497fd0b7f9ad3e",
+    "maps": {
+      "albedo": {
+        "polyhaven_map": "Diffuse",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_diff_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_yard_asphalt/industrial_yard_asphalt_albedo.jpg",
+        "sha256": "1aa5ce99f58a625c71d48cfc3e68b65ca85ccb00f39e045c0a928608a0ea25ed",
+        "size_bytes": 731707
+      },
+      "normal": {
+        "polyhaven_map": "nor_gl",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_nor_gl_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_yard_asphalt/industrial_yard_asphalt_normal.jpg",
+        "sha256": "42a1c381b53204e83a982db2864479a30bc127bbdeebb1006f8ee51bff099df3",
+        "size_bytes": 1240122
+      },
+      "roughness": {
+        "polyhaven_map": "Rough",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_rough_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_yard_asphalt/industrial_yard_asphalt_roughness.jpg",
+        "sha256": "70ba3edc65525eb4dc366cf010ca7ae0bd34e0251ff0225c2dad627a873d0712",
+        "size_bytes": 544032
+      },
+      "ao": {
+        "polyhaven_map": "AO",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_ao_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_yard_asphalt/industrial_yard_asphalt_ao.jpg",
+        "sha256": "c7397b4187c53203592c68d1d52ce92cc42981c2154b15b9a685f2b5205a260d",
+        "size_bytes": 533336
+      }
+    }
+  },
+  {
+    "asset_id": "tex.cc0.ph.industrial_galvanized_metal",
+    "polyhaven_id": "corrugated_iron_02",
+    "local_name": "industrial_galvanized_metal",
+    "creator": "Jenelle van Heerden, Sergej Majboroda",
+    "source_url": "https://polyhaven.com/a/corrugated_iron_02",
+    "license_id": "CC0-1.0",
+    "license_url": "https://polyhaven.com/license",
+    "retrieved_at": "2026-11-27T11:21:39Z",
+    "combined_sha256": "aa700384b480192448243acaf196480ee559b13577b362c55c7d3b935905afeb",
+    "maps": {
+      "albedo": {
+        "polyhaven_map": "Diffuse",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/corrugated_iron_02/corrugated_iron_02_diff_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_galvanized_metal/industrial_galvanized_metal_albedo.jpg",
+        "sha256": "7a7b43099d015c1b08ebb175da5965caeae44b86de65a727b3fffa20a7c69a93",
+        "size_bytes": 568492
+      },
+      "normal": {
+        "polyhaven_map": "nor_gl",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/corrugated_iron_02/corrugated_iron_02_nor_gl_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_galvanized_metal/industrial_galvanized_metal_normal.jpg",
+        "sha256": "9743c93668689c36a67e9c4dc8d6a0870fe91202f82dcdaf70ddc330c12f9ecb",
+        "size_bytes": 489773
+      },
+      "roughness": {
+        "polyhaven_map": "Rough",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/corrugated_iron_02/corrugated_iron_02_rough_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_galvanized_metal/industrial_galvanized_metal_roughness.jpg",
+        "sha256": "56ec8d8b04bac56b5d85ee2f35256b7b00d8c7a0ef13e6791cdabc5c05ed2f4b",
+        "size_bytes": 793854
+      },
+      "ao": {
+        "polyhaven_map": "AO",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/corrugated_iron_02/corrugated_iron_02_ao_1k.jpg",
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/pbr_cc0/industrial_galvanized_metal/industrial_galvanized_metal_ao.jpg",
+        "sha256": "dfea78180dcf1436eaa9eaa1ddb18bca17bbf8be3155bdf0169e497f17a5345c",
+        "size_bytes": 346331
+      }
+    }
+  }
+]

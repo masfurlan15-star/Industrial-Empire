@@ -1,0 +1,82 @@
+[
+  {
+    "asset_id": "tex.proc.industrial_grating",
+    "name": "industrial_grating",
+    "generated_at": "2026-11-27T11:21:58Z",
+    "script": "tools/asset_pipeline/generate_procedural_textures.py",
+    "combined_sha256": "ae318a1768d5c0c86ddbf788d612c82490cc8904f77bdff650df938c9599cff4",
+    "maps": {
+      "albedo": {
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/procedural/industrial_grating_albedo.png",
+        "sha256": "6c0e272b6e438f30682dfe6c6f21d001d1c457507ec319994da860d8073f239b",
+        "size_bytes": 23239
+      },
+      "normal": {
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/procedural/industrial_grating_normal.png",
+        "sha256": "a35afe7b1e3931cb6dbc192dfdd7ea7d539622c11c8859bdf79bb4fc7e8fb873",
+        "size_bytes": 5119
+      },
+      "roughness": {
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/procedural/industrial_grating_roughness.png",
+        "sha256": "1a4abb7aa80448dd3f981f3df2503f5340ed9a121ac8c307ed029bba9e42c31c",
+        "size_bytes": 26550
+      }
+    }
+  },
+  {
+    "asset_id": "tex.proc.industrial_wear_mask",
+    "name": "industrial_wear_mask",
+    "generated_at": "2026-11-27T11:21:58Z",
+    "script": "tools/asset_pipeline/generate_procedural_textures.py",
+    "combined_sha256": "caeff3824684521cb92cda60c51310600415474a2af3838a95b91aaa8c5b0f05",
+    "maps": {
+      "roughness": {
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/procedural/industrial_wear_roughness_mask.png",
+        "sha256": "3919a07ff8d2b1ecf444d8300253345a4eb1dc24872fcbda625ac503c97954c0",
+        "size_bytes": 106614
+      }
+    }
+  },
+  {
+    "asset_id": "tex.proc.station_sign_est_vm_01",
+    "name": "station_sign_est_vm_01",
+    "generated_at": "2026-11-27T11:21:58Z",
+    "script": "tools/asset_pipeline/generate_procedural_textures.py",
+    "combined_sha256": "6fb418477a5878948a24305170915ed680d63cbc6730da3b8bf954a12a0eda25",
+    "maps": {
+      "albedo": {
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/procedural/station_sign_est_vm_01.png",
+        "sha256": "4ee798c48be66c5f891def535e0df14c9367bfe481bc2147a1815ad36ecaa80e",
+        "size_bytes": 13418
+      }
+    }
+  },
+  {
+    "asset_id": "tex.proc.pressure_gauge_dial",
+    "name": "pressure_gauge_dial",
+    "generated_at": "2026-11-27T11:21:58Z",
+    "script": "tools/asset_pipeline/generate_procedural_textures.py",
+    "combined_sha256": "7a22bfb4450c55e633aecc93dd42210f350e1fd8dc3c899849bcd0a4941b2209",
+    "maps": {
+      "albedo": {
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/procedural/pressure_gauge_dial.png",
+        "sha256": "e3c96950a659918ac50a0023887019786d3eb2c424cbf47582713a9504f3ea90",
+        "size_bytes": 6391
+      }
+    }
+  },
+  {
+    "asset_id": "tex.proc.mcc_hmi_faceplate",
+    "name": "mcc_hmi_faceplate",
+    "generated_at": "2026-11-27T11:21:58Z",
+    "script": "tools/asset_pipeline/generate_procedural_textures.py",
+    "combined_sha256": "0406a62f7c48f555ccc4fd7a96222e721a49513f7fabe1287160f818c1c8a6b3",
+    "maps": {
+      "albedo": {
+        "runtime_path": "src/IndustrialEmpire.Game/assets/textures/procedural/mcc_hmi_faceplate.png",
+        "sha256": "fd1f8096e5495fea7b60ad63e8fcf13a8058e581465236a62250ef42a4435688",
+        "size_bytes": 4901
+      }
+    }
+  }
+]
