@@ -4,10 +4,10 @@
 - **Last Verified Date:** 2026-11-27
 - **M0 Foundation Checkpoint (Preserved):** `a106eca` (code/tests `d51d17c`)
 - **M1 Pilot Checkpoint & Tag (Preserved):** `9ecdffc` / tag `v0.2.0-m1-candidate` + backup `backups/IndustrialEmpire_M1_0.2.0_backup.zip` (`ac6bb13fd752e1740748e292370bb3184ad9a61e47b6895b7d9f103435dbc12a`)
-- **M1.1 Hybrid AIR Checkpoint & Tag (APPROVED — `DEC-015`):** `cf442f6` (`7abb46b`) / tag `v0.2.1-m1.1-candidate` + backup `backups/IndustrialEmpire_M1_1_0.2.1_backup.zip` (`a1e803c46bcde5a1b70f6526a17257a2c86820fd486b11c5b7d9f103435dbc12a`) + formal record `docs/decisions/M1_1_HUMAN_APPROVAL.md` (`m1_human_pilot_approved = true`)
+- **M1.1 Hybrid AIR Checkpoint & Tag (APPROVED — `DEC-015`):** `cf442f6` (`7abb46b`) / tag `v0.2.1-m1.1-candidate` + backup `backups/IndustrialEmpire_M1_1_0.2.1_backup.zip` (`a1e803c46bcde5a1b70f6526a17257a2c86820fd486b11c5b6470ea2447fb407`) + formal record `docs/decisions/M1_1_HUMAN_APPROVAL.md` (`m1_human_pilot_approved = true`)
 - **M2 Industrial Simulation Core Checkpoint & Tag (APPROVED — `DEC-016`):** `d9b10ee` (`594ae0a`) / tag `v0.3.0-m2-candidate` + backup `backups/IndustrialEmpire_M2_0.3.0_backup.zip` (`f608c8ed243695147a1ee61b0e5106822abda5be5527505e774a861eb954d06a`) + formal record `docs/decisions/M2_HUMAN_APPROVAL.md`
 - **M3 Engineering Workspace Checkpoint & Tag (APPROVED — `DEC-017`):** `350abab` (`c9da0ac`) / tag `v0.4.0-m3-candidate` + backup `backups/IndustrialEmpire_M3_0.4.0_backup.zip` (`3cd161583e3f2d6136d248c287e4e26d2bf7f65ccb0be1ddd0bdede97b7ae16b`) + formal record `docs/decisions/M3_HUMAN_APPROVAL.md`
-- **M4 Automation & Control Checkpoint & Tag:** *Pending final commit & backup creation*
+- **M4 Automation & Control Checkpoint & Tag:** `3ca23fa` (`3ca23fae05e3d718c340016daa6a55960692262c`) / tag `v0.5.0-m4-candidate` + clean backup `backups/IndustrialEmpire_M4_0.5.0_backup.zip` (`136.17 MB`, SHA-256 `a1d8410a2dab5c814965e673b92aa0aaba4efc104d33ada0e9ac9829acece093`)
 - **Primary Agent / Effective Model:** Google Antigravity — Gemini 4 Neon (High)
 
 ## Objective (M4)

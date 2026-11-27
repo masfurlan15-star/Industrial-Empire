@@ -116,6 +116,6 @@ Saved in `reports/benchmarks_m4/m4_integrated_benchmarks.csv` & `integrated_raw/
 
 ## 7. Checkpoint, Clean Backup & M5 Model Recommendation
 
-- **Git Checkpoint & Tag:** *Stamped upon final commit (`v0.5.0-m4-candidate`)*
-- **Clean Backup Archive:** *Stamped upon backup creation (`backups/IndustrialEmpire_M4_0.5.0_backup.zip`)*
+- **Git Checkpoint & Tag:** `3ca23fa` (`3ca23fae05e3d718c340016daa6a55960692262c`) / tag `v0.5.0-m4-candidate`
+- **Clean Backup Archive:** `backups/IndustrialEmpire_M4_0.5.0_backup.zip` (`136.17 MB`, SHA-256 `a1d8410a2dab5c814965e673b92aa0aaba4efc104d33ada0e9ac9829acece093`)
 - **M5 Recommendation (`docs/development/MODEL_POLICY.md`):** Recommend **Gemini 4 Neon / High** for M5 Business & Operations (`0.6.0`: company ledger, contracts, purchasing, client/supplier simulation, and campaign state reconciliation), reserving **Extra** only if complex multi-year economic equilibrium or ledger migration edge cases require deep invariant proofs.
